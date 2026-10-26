@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import {
+  comparisonMetrics,
+  groupKeys,
+  serializedFiltersSchema,
+  type FilterOptions,
+} from './filters.js';
 
 export const sortKeys = ['date', 'quality', 'asleep', 'inBed', 'regularity', 'snoring'] as const;
 export const dashboardQuerySchema = z
@@ -7,6 +13,7 @@ export const dashboardQuerySchema = z
     to: z.iso.date().optional(),
     minQuality: z.coerce.number().min(0).max(100).default(0),
     search: z.string().trim().max(200).default(''),
+    conditions: serializedFiltersSchema(),
     sort: z.enum(sortKeys).default('date'),
     order: z.enum(['asc', 'desc']).default('desc'),
     page: z.coerce.number().int().min(1).max(100000).default(1),
@@ -17,6 +24,14 @@ export const dashboardQuerySchema = z
     path: ['to'],
   });
 export type DashboardQuery = z.infer<typeof dashboardQuerySchema>;
+export const comparisonQuerySchema = dashboardQuerySchema.safeExtend({
+  groupBy: z.enum(groupKeys).default('note'),
+  metric: z.enum(comparisonMetrics).default('quality'),
+  minNights: z.coerce.number().int().min(1).max(100000).default(1),
+  a: serializedFiltersSchema(),
+  b: serializedFiltersSchema(),
+});
+export type ComparisonQuery = z.infer<typeof comparisonQuerySchema>;
 export type SortKey = (typeof sortKeys)[number];
 
 export interface SleepNight {
@@ -81,6 +96,7 @@ export interface WeekdayPoint {
 }
 export interface DashboardResponse {
   summary: Summary;
+  options: FilterOptions;
   nights: SleepNight[];
   trend: TrendPoint[];
   weekdays: WeekdayPoint[];

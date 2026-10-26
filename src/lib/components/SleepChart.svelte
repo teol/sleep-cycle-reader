@@ -124,16 +124,23 @@
       >
         <defs
           ><linearGradient id="sleep-area" x1="0" y1="0" x2="0" y2="1"
-            ><stop offset="0%" stop-color="#8a71b0" stop-opacity="0.19" /><stop
+            ><stop offset="0%" stop-color="var(--chart-area)" stop-opacity="0.19" /><stop
               offset="100%"
-              stop-color="#8a71b0"
+              stop-color="var(--chart-area)"
               stop-opacity="0.015"
             /></linearGradient
           ></defs
         >
         {#each [0, 1, 2, 3, 4] as tick}
           {@const y = bottom - (tick / 4) * (bottom - top)}
-          <line x1={left} x2={right} y1={y} y2={y} stroke="#eae7e1" stroke-dasharray="3 5" />
+          <line
+            x1={left}
+            x2={right}
+            y1={y}
+            y2={y}
+            stroke="var(--chart-grid)"
+            stroke-dasharray="3 5"
+          />
           <text x="25" y={y + 4} text-anchor="end" class="axis-text">{(maxHours * tick) / 4}h</text>
           <text x={right + 11} y={y + 4} class="axis-text">{tick * 25}%</text>
         {/each}
@@ -142,7 +149,7 @@
           x2={right}
           y1={yDuration(28800)}
           y2={yDuration(28800)}
-          stroke="#a99cbe"
+          stroke="var(--chart-target)"
           stroke-dasharray="5 5"
           opacity="0.8"
         />
@@ -154,7 +161,7 @@
           <path
             d={durationPath}
             fill="none"
-            stroke="#786094"
+            stroke="var(--chart-duration)"
             stroke-width="2.5"
             stroke-linejoin="round"
             stroke-linecap="round"
@@ -163,7 +170,7 @@
         {#if showQuality}<path
             d={qualityPath}
             fill="none"
-            stroke="#93aaa0"
+            stroke="var(--chart-quality)"
             stroke-width="2"
             stroke-linejoin="round"
             stroke-linecap="round"
@@ -173,23 +180,23 @@
           x2={x(index)}
           y1={top}
           y2={bottom}
-          stroke="#b6a7c8"
+          stroke="var(--chart-cursor)"
           stroke-dasharray="3 4"
         />
         {#if showDuration}<circle
             cx={x(index)}
             cy={yDuration(current.asleep)}
             r="4.5"
-            fill="#786094"
-            stroke="white"
+            fill="var(--chart-duration)"
+            stroke="var(--surface)"
             stroke-width="2"
           />{/if}
         {#if showQuality}<circle
             cx={x(index)}
             cy={yQuality(current.quality)}
             r="4"
-            fill="#7e9c8e"
-            stroke="white"
+            fill="var(--chart-quality-point)"
+            stroke="var(--surface)"
             stroke-width="2"
           />{/if}
         {#each ticks as tick, i}<text

@@ -1,18 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { csv, type SyntheticRow } from '../fixtures/synthetic.js';
-
-const rows: SyntheticRow[] = Array.from({ length: 35 }, (_, index) => {
-  const date = new Date(Date.UTC(2024, 0, index + 1)).toISOString().slice(0, 10);
-  return {
-    'Went to bed': `${date} 00:00:00`,
-    'Woke up': `${date} 08:00:00`,
-    'Sleep Quality': `${50 + index}%`,
-    'Time in bed (seconds)': '28800',
-    'Time asleep (seconds)': String(21600 + index * 180),
-    City: index === 5 ? 'Quiet Harbor' : 'Testville',
-    Notes: index === 5 ? 'Read a book; no screens\nA peaceful night.' : 'Synthetic sample',
-  };
-});
+import { browserCsv } from '../fixtures/browser.js';
 
 // Only synthetic sleep records enter this server or its screenshots/traces.
 test('import, explore, filter, sort and inspect nights on a local production build', async ({
@@ -35,13 +22,13 @@ test('import, explore, filter, sort and inspect nights on a local production bui
   await upload.setInputFiles({
     name: 'synthetic.csv',
     mimeType: 'text/csv',
-    buffer: Buffer.from(csv(rows)),
+    buffer: Buffer.from(browserCsv),
   });
   await expect(
     page.getByRole('status').filter({ hasText: 'already present and skipped' }),
   ).toBeVisible();
   await expect(page.locator('.results-status')).toContainText('35 nights in view');
-  await expect(page.locator('tbody tr')).toHaveCount(10);
+  await expect(page.locator('.sleep-table tbody tr')).toHaveCount(10);
   await expect(page.getByRole('heading', { name: 'Your sleep rhythm' })).toBeVisible();
 
   await page.screenshot({ path: testInfo.outputPath('dashboard.png'), fullPage: true });
@@ -63,7 +50,7 @@ test('import, explore, filter, sort and inspect nights on a local production bui
   await upload.setInputFiles({
     name: 'synthetic.csv',
     mimeType: 'text/csv',
-    buffer: Buffer.from(csv(rows)),
+    buffer: Buffer.from(browserCsv),
   });
   await expect(
     page.getByRole('status').filter({ hasText: '0 nights imported. 35 already present' }),
@@ -84,20 +71,20 @@ test('import, explore, filter, sort and inspect nights on a local production bui
     'aria-sort',
     'descending',
   );
-  await expect(page.locator('tbody tr').first()).toContainText('84%');
+  await expect(page.locator('.sleep-table tbody tr').first()).toContainText('84%');
   await page.getByRole('button', { name: 'Quality', exact: true }).click();
   await expect(page.getByRole('columnheader', { name: 'Quality', exact: true })).toHaveAttribute(
     'aria-sort',
     'ascending',
   );
-  await expect(page.locator('tbody tr').first()).toContainText('50%');
+  await expect(page.locator('.sleep-table tbody tr').first()).toContainText('50%');
 
   await page.getByRole('combobox', { name: /Min\. quality/ }).selectOption('80');
   await expect(page.locator('.results-status')).toContainText('5 nights in view');
   await page.getByRole('combobox', { name: /Min\. quality/ }).selectOption('0');
   await page.getByRole('searchbox', { name: 'Search sleep notes or city' }).fill('Quiet Harbor');
   await expect(page.locator('.results-status')).toContainText('1 night in view');
-  await expect(page.locator('tbody tr')).toHaveCount(1);
+  await expect(page.locator('.sleep-table tbody tr')).toHaveCount(1);
   await page.getByRole('button', { name: 'View night of Saturday, January 6, 2024' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
@@ -116,7 +103,9 @@ test('import, explore, filter, sort and inspect nights on a local production bui
   await expect(page.locator('.results-status')).toContainText('35 nights in view');
   await page.getByLabel('From wake date').fill('2025-01-01');
   await page.getByLabel('To wake date').fill('2024-01-01');
-  await expect(page.getByRole('alert')).toContainText('Start date must be on or before end date');
+  await expect(page.locator('#date-error')).toContainText(
+    'Start date must be on or before end date',
+  );
   await page.getByRole('button', { name: 'Reset', exact: true }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);
 

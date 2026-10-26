@@ -4,6 +4,7 @@
     ArrowUp,
     ArrowUpDown,
     ArrowUpRight,
+    GitCompareArrows,
     BookOpen,
     CalendarDays,
     Check,
@@ -33,6 +34,10 @@
   import SleepChart from '#lib/components/SleepChart.svelte';
   import WeekdayChart from '#lib/components/WeekdayChart.svelte';
   import NightDialog from '#lib/components/NightDialog.svelte';
+  import ThemeToggle from '#lib/components/ThemeToggle.svelte';
+  import FilterEditor from '#lib/components/FilterEditor.svelte';
+  import ComparisonPanel from '#lib/components/ComparisonPanel.svelte';
+  import type { SleepFilters } from '#lib/filters';
 
   let data = $state<DashboardResponse | null>(null);
   let loading = $state(true);
@@ -40,6 +45,8 @@
   let from = $state('');
   let to = $state('');
   let minQuality = $state(0);
+  let conditions = $state<SleepFilters>({});
+  let advancedOpen = $state(false);
   let searchDraft = $state('');
   let search = $state('');
   let preset = $state('all');
@@ -61,7 +68,14 @@
   let detailError = $state('');
 
   let invalidDates = $derived(Boolean(from && to && from > to));
-  let hasFilters = $derived(Boolean(from || to || minQuality || searchDraft));
+  let conditionCount = $derived(
+    Object.entries(conditions).reduce((count, [key, value]) => {
+      if (key === 'noteMode') return count;
+      if (key === 'ranges') return count + Object.keys(value ?? {}).length;
+      return count + (Array.isArray(value) ? Number(value.length > 0) : Number(Boolean(value)));
+    }, 0),
+  );
+  let hasFilters = $derived(Boolean(from || to || minQuality || searchDraft || conditionCount));
   let emptyDatabase = $derived(data?.dataset.count === 0);
   let summary = $derived(data?.summary);
   let query = $derived.by(() => {
@@ -72,6 +86,7 @@
       order,
       page: String(page),
       pageSize: String(pageSize),
+      conditions: JSON.stringify(conditions),
     });
     if (from) params.set('from', from);
     if (to) params.set('to', to);
@@ -173,6 +188,7 @@
     from = '';
     to = '';
     minQuality = 0;
+    conditions = {};
     searchDraft = '';
     search = '';
     page = 1;
@@ -293,6 +309,14 @@
             class="nav-active-dot"
           ></span>{/if}</a
       >
+      <a
+        href={data?.dataset.count ? '#compare' : '#overview'}
+        class:active={section === 'compare'}
+        aria-current={section === 'compare' ? 'location' : undefined}
+        onclick={() => (section = data?.dataset.count ? 'compare' : 'overview')}
+        ><GitCompareArrows size={19} /><span>Compare conditions</span
+        >{#if section === 'compare'}<span class="nav-active-dot"></span>{/if}</a
+      >
     </nav>
     <div class="sidebar-bottom">
       <div class="rest-card">
@@ -321,6 +345,7 @@
         ><span class="tiny-sparkle">✧</span>A little awareness goes a long way.</span
       >
       <div class="topbar-actions">
+        <ThemeToggle />
         <span class="local-badge"><span></span>Local only <LockKeyhole size={12} /></span><button
           class="button primary import-button"
           onclick={() => fileInput.click()}
@@ -438,6 +463,27 @@
           {#if invalidDates}<p id="date-error" class="field-error" role="alert">
               Start date must be on or before end date. Your previous results are still shown.
             </p>{/if}
+          {#if data}
+            <details class="advanced-filters" bind:open={advancedOpen}>
+              <summary
+                ><SlidersHorizontal size={15} />Advanced filters
+                <span
+                  >{conditionCount
+                    ? `${conditionCount} active`
+                    : 'Notes, cities, weather & measurements'}</span
+                >
+              </summary>
+              <FilterEditor
+                value={conditions}
+                onchange={(filters) => {
+                  conditions = filters;
+                  page = 1;
+                }}
+                options={data.options}
+                idPrefix="global"
+              />
+            </details>
+          {/if}
           <div class="filter-footnote">
             <span>All dates are based on when you woke up.</span><span
               >{preset !== 'all' && preset !== 'custom'
@@ -708,6 +754,9 @@
             </div>
           </section>
         {/if}
+        {#if data.dataset.count > 0}
+          <ComparisonPanel {query} options={data.options} {refresh} />
+        {/if}
       {/if}
     </section>
     <footer class="page-footer">
@@ -725,3 +774,46 @@
     onclose={closeNight}
     onretry={() => detailId && openNight(detailId)}
   />{/if}
+
+<style>
+  .advanced-filters {
+    margin-top: 14px;
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+  }
+  .advanced-filters > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    color: var(--violet);
+    font-size: 12px;
+    font-weight: 600;
+    list-style: none;
+  }
+  .advanced-filters > summary::after {
+    content: '+';
+    margin-left: auto;
+    font-size: 18px;
+  }
+  .advanced-filters[open] > summary::after {
+    content: '−';
+  }
+  .advanced-filters > summary > span {
+    color: var(--muted);
+    font-size: 10px;
+    font-weight: 400;
+  }
+  .advanced-filters[open] > summary {
+    margin-bottom: 18px;
+  }
+  @media (max-width: 700px) {
+    .advanced-filters > summary {
+      flex-wrap: wrap;
+      min-height: 36px;
+    }
+    .advanced-filters > summary > span {
+      font-size: 9px;
+    }
+  }
+</style>

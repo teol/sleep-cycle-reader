@@ -1,113 +1,85 @@
-import { and, asc, desc, eq, gte, lte, or, sql } from 'drizzle-orm';
+import { asc, eq } from 'drizzle-orm';
 import type {
   DashboardQuery,
   DashboardResponse,
+  SleepNight,
   Summary,
-  WeekdayPoint,
 } from '../src/lib/contracts.js';
+import { filterNights, filterOptions, mean, weekday, weekdayLabels } from './conditions.js';
 import type { SleepDatabase } from './database.js';
 import { nights } from './schema.js';
 
-const sortColumns = {
-  date: nights.wakeTime,
-  quality: nights.quality,
-  asleep: nights.asleep,
-  inBed: nights.inBed,
-  regularity: nights.regularity,
-  snoring: nights.snoring,
-};
-const weekdayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const sortFields = {
+  date: 'wakeTime',
+  quality: 'quality',
+  asleep: 'asleep',
+  inBed: 'inBed',
+  regularity: 'regularity',
+  snoring: 'snoring',
+} as const;
+
+export function readNights(db: SleepDatabase): SleepNight[] {
+  return db.select().from(nights).orderBy(asc(nights.wakeTime), asc(nights.id)).all();
+}
+
+function compare(a: string | number | null, b: string | number | null): number {
+  return a === b ? 0 : a === null ? -1 : b === null ? 1 : a < b ? -1 : 1;
+}
 
 export function dashboard(db: SleepDatabase, query: DashboardQuery): DashboardResponse {
-  const search = `%${query.search.toLowerCase().replace(/[\\%_]/g, '\\$&')}%`;
-  const filter = and(
-    gte(nights.quality, query.minQuality),
-    query.from ? gte(nights.date, query.from) : undefined,
-    query.to ? lte(nights.date, query.to) : undefined,
-    query.search
-      ? or(
-          sql`unicode_lower(${nights.notes}) like ${search} escape ${'\\'}`,
-          sql`unicode_lower(${nights.city}) like ${search} escape ${'\\'}`,
-        )
-      : undefined,
-  );
-  const summary: Summary = db
-    .select({
-      count: sql<number>`count(*)`,
-      averageQuality: sql<number | null>`avg(${nights.quality})`,
-      averageAsleep: sql<number | null>`avg(${nights.asleep})`,
-      averageInBed: sql<number | null>`avg(${nights.inBed})`,
-      averageRegularity: sql<number | null>`avg(${nights.regularity})`,
-      averageOnset: sql<number | null>`avg(${nights.onset})`,
-      averageSnoring: sql<number | null>`avg(${nights.snoring})`,
-      efficiency: sql<
-        number | null
-      >`100.0 * sum(${nights.asleep}) / nullif(sum(${nights.inBed}), 0)`,
-      goalNights: sql<number>`coalesce(sum(case when ${nights.asleep} >= 28800 then 1 else 0 end), 0)`,
-    })
-    .from(nights)
-    .where(filter)
-    .get()!;
+  // One full-set predicate keeps summaries, charts, paging and comparisons in agreement.
+  const all = readNights(db);
+  const filtered = filterNights(all, query);
+  const totalAsleep = filtered.reduce((sum, night) => sum + night.asleep, 0);
+  const totalInBed = filtered.reduce((sum, night) => sum + night.inBed, 0);
+  const summary: Summary = {
+    count: filtered.length,
+    averageQuality: mean(filtered.map((night) => night.quality)),
+    averageAsleep: mean(filtered.map((night) => night.asleep)),
+    averageInBed: mean(filtered.map((night) => night.inBed)),
+    averageRegularity: mean(filtered.map((night) => night.regularity)),
+    averageOnset: mean(filtered.map((night) => night.onset)),
+    averageSnoring: mean(filtered.map((night) => night.snoring)),
+    efficiency: totalInBed === 0 ? null : (totalAsleep / totalInBed) * 100,
+    goalNights: filtered.filter((night) => night.asleep >= 28800).length,
+  };
   const pages = Math.max(1, Math.ceil(summary.count / query.pageSize));
   const page = Math.min(query.page, pages);
-  const rows = db
-    .select()
-    .from(nights)
-    .where(filter)
-    .orderBy((query.order === 'asc' ? asc : desc)(sortColumns[query.sort]), asc(nights.id))
-    .limit(query.pageSize)
-    .offset((page - 1) * query.pageSize)
-    .all();
-  const trend = db
-    .select({
-      id: nights.id,
-      date: nights.date,
-      quality: nights.quality,
-      asleep: nights.asleep,
-      inBed: nights.inBed,
-      regularity: nights.regularity,
-      snoring: nights.snoring,
-    })
-    .from(nights)
-    .where(filter)
-    .orderBy(asc(nights.wakeTime), asc(nights.id))
-    .all();
-  // SQLite interprets date-only strings directly: no local/UTC conversion is involved.
-  const weekday = sql<number>`(cast(strftime('%w', ${nights.date}) as integer) + 6) % 7`;
-  const grouped = db
-    .select({
-      day: weekday,
-      count: sql<number>`count(*)`,
-      averageAsleep: sql<number | null>`avg(${nights.asleep})`,
-      averageQuality: sql<number | null>`avg(${nights.quality})`,
-    })
-    .from(nights)
-    .where(filter)
-    .groupBy(weekday)
-    .all();
-  const weekdays: WeekdayPoint[] = weekdayLabels.map((label, day) => ({
-    day,
-    label,
-    count: 0,
-    averageAsleep: null,
-    averageQuality: null,
-    ...grouped.find((group) => group.day === day),
+  const field = sortFields[query.sort];
+  const sorted = [...filtered].sort(
+    (a, b) => (query.order === 'asc' ? 1 : -1) * compare(a[field], b[field]) || compare(a.id, b.id),
+  );
+  const trend = filtered.map(({ id, date, quality, asleep, inBed, regularity, snoring }) => ({
+    id,
+    date,
+    quality,
+    asleep,
+    inBed,
+    regularity,
+    snoring,
   }));
-  const dataset = db
-    .select({
-      count: sql<number>`count(*)`,
-      firstDate: sql<string | null>`min(${nights.date})`,
-      lastDate: sql<string | null>`max(${nights.date})`,
-    })
-    .from(nights)
-    .get()!;
+  const weekdays = weekdayLabels.map((label, day) => {
+    const group = filtered.filter((night) => weekday(night) === day);
+    return {
+      day,
+      label,
+      count: group.length,
+      averageAsleep: mean(group.map((night) => night.asleep)),
+      averageQuality: mean(group.map((night) => night.quality)),
+    };
+  });
   return {
     summary,
-    nights: rows,
+    options: filterOptions(all),
+    nights: sorted.slice((page - 1) * query.pageSize, page * query.pageSize),
     trend,
     weekdays,
     pagination: { page, pageSize: query.pageSize, total: summary.count, pages },
-    dataset,
+    dataset: {
+      count: all.length,
+      firstDate: all[0]?.date ?? null,
+      lastDate: all.at(-1)?.date ?? null,
+    },
   };
 }
 

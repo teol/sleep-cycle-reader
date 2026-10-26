@@ -2,7 +2,8 @@ import { resolve } from 'node:path';
 import Fastify, { LogController, type FastifyServerOptions } from 'fastify';
 import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
-import { dashboardQuerySchema } from '../src/lib/contracts.js';
+import { comparisonQuerySchema, dashboardQuerySchema } from '../src/lib/contracts.js';
+import { comparison } from './comparison.js';
 import { appOptionsSchema, configurationError } from './config.js';
 import { openDatabase } from './database.js';
 import { dashboard, findNight } from './dashboard.js';
@@ -104,6 +105,14 @@ export async function createApp(options: AppOptions = {}) {
           error: `Invalid dashboard query: ${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`,
         });
       return dashboard(db, parsed.data);
+    });
+    app.get('/api/compare', async (request, reply) => {
+      const parsed = comparisonQuerySchema.safeParse(request.query);
+      if (!parsed.success)
+        return reply.code(400).send({
+          error: `Invalid comparison query: ${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`,
+        });
+      return comparison(db, parsed.data);
     });
     app.get<{ Params: { id: string } }>('/api/nights/:id', async (request, reply) => {
       const night = findNight(db, request.params.id);

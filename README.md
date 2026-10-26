@@ -64,6 +64,51 @@ To choose a different startup export, quote paths containing spaces:
 SLEEP_CSV_PATH='/absolute/path/to/sleep export.csv' yarn dev
 ```
 
+## Explore and compare
+
+Use **Color theme** in the top bar to choose Light, Dark, or System. System follows your operating
+system, including changes while the dashboard is open. An explicit preference is saved in browser
+storage; no preference or health data is sent to a remote service.
+
+### Advanced filters
+
+Expand **Advanced filters** to combine recorded note tags (any or all), exclusions, cities, weather,
+recording status, wake weekdays, snoring detection, and bedtime/wake-time windows. Time windows can
+cross midnight. Add inclusive measurement bounds for sleep duration, quality, regularity, snoring,
+steps, temperature, pressure, noise, light, breathing, movements, alertness, and the other available
+numeric measurements. The form displays hours/minutes/hPa but stores the original seconds/Pa.
+
+Draft changes take effect only after **Apply filters**. Numeric bounds require a recorded value;
+missing values never count as zero. Each rule intersects the main date, quality, and text filters.
+Facet counts describe the complete imported dataset, so options do not disappear as you narrow it.
+
+Sleep Cycle note strings are split on `:` (and common separators `;`, `,`, `|`, or newlines).
+Surrounding whitespace and case are normalized, and a repeated tag counts once per night. Original
+notes are never rewritten. A colon inside a free-text note will therefore also create separate tags.
+
+### Compare conditions
+
+Open **Compare conditions** in the navigation. Group nights by note, city, weather, or wake weekday;
+choose an outcome and minimum group size; rank by mean, median, difference, or sample size. Each
+group is compared with its **complement**: other nights within the same global filter scope, not an
+overall mean that includes the group itself. Note groups may overlap with each other.
+
+Choose **Compare [condition]** for a ready-made with/without-recorded-condition comparison, or
+expand **Define independent A/B cohorts** to combine separate conditions and date ranges for A and B.
+Both cohorts intersect the global filters; to compare two periods, leave the global date range wide
+enough for both. Shared nights are explicitly counted as overlap. Empty cohort rules mean all nights
+in the global scope, not an automatic opposite cohort.
+
+Counts and measured counts are separate. Missing outcomes are excluded from means and medians.
+Groups with fewer than five measured nights on either side are marked **Low sample**, not hidden.
+Percentage differences use percentage points (`pp`); duration differences use minutes. Comparison
+efficiency is a mean of per-night efficiencies (excluding zero time in bed), whereas the dashboard
+KPI uses total time asleep / total time in bed; these can differ.
+
+**These are descriptive associations, not causal or medical conclusions.** A missing tag does not
+prove a condition was absent; other tags, location, season, and schedule can confound comparisons.
+The dashboard does not claim statistical significance.
+
 ## Import and data model
 
 - The importer reads all **26 fields** in the supported Sleep Cycle export, including notes and

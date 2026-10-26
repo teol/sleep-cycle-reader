@@ -1,0 +1,176 @@
+import { describe, expect, it } from 'vitest';
+import {
+  comparisonDelta,
+  comparisonParams,
+  comparisonValue,
+  sortComparisonGroups,
+  type ComparisonSettings,
+} from '../src/lib/comparison-format.js';
+import { comparisonQuerySchema } from '../src/lib/contracts.js';
+import type { ComparisonGroup, ComparisonMetric } from '../src/lib/filters.js';
+
+const settings: ComparisonSettings = {
+  groupBy: 'note',
+  metric: 'quality',
+  minNights: 3,
+  a: { notes: ['coffee & tea'], noteMode: 'all' },
+  b: { excludedNotes: ['coffee & tea'] },
+};
+
+function group(label: string, values: Partial<ComparisonGroup> = {}): ComparisonGroup {
+  return {
+    key: label,
+    label,
+    count: 10,
+    measuredCount: 8,
+    mean: 75,
+    median: 74,
+    baseline: { count: 20, measuredCount: 18, mean: 70, median: 71 },
+    delta: 5,
+    lowSample: false,
+    filter: { notes: [label] },
+    inverseFilter: { excludedNotes: [label] },
+    ...values,
+  };
+}
+
+describe('comparison request parameters', () => {
+  it('preserves the full global dashboard scope and encodes independent cohorts', () => {
+    const global = new URLSearchParams({
+      from: '2024-01-01',
+      to: '2024-12-31',
+      search: 'late & rainy',
+      minQuality: '40',
+      conditions: JSON.stringify({ cities: ['montréal'], ranges: { asleep: { min: 25200 } } }),
+      page: '4',
+      sort: 'asleep',
+      order: 'asc',
+    });
+    const params = new URLSearchParams(comparisonParams(global.toString(), settings));
+    for (const [key, value] of global) expect(params.get(key)).toBe(value);
+    expect(JSON.parse(params.get('a')!)).toEqual(settings.a);
+    expect(JSON.parse(params.get('b')!)).toEqual(settings.b);
+    expect(params.get('groupBy')).toBe('note');
+    expect(params.get('metric')).toBe('quality');
+    expect(params.get('minNights')).toBe('3');
+    expect(comparisonQuerySchema.safeParse(Object.fromEntries(params)).success).toBe(true);
+  });
+
+  it('replaces existing comparison keys instead of appending duplicate parameters', () => {
+    const params = new URLSearchParams(
+      comparisonParams(
+        'groupBy=city&metric=onset&metric=asleep&minNights=1&a=%7B%7D&b=%7B%7D&search=old&search=new',
+        settings,
+      ),
+    );
+    for (const key of ['groupBy', 'metric', 'minNights', 'a', 'b', 'search']) {
+      expect(params.getAll(key)).toHaveLength(1);
+    }
+    expect(params.get('search')).toBe('new');
+    expect(params.get('metric')).toBe('quality');
+  });
+
+  it('keeps two initially empty cohorts rather than inventing opposite rules', () => {
+    const params = new URLSearchParams(comparisonParams('', { ...settings, a: {}, b: {} }));
+    expect(params.get('a')).toBe('{}');
+    expect(params.get('b')).toBe('{}');
+  });
+
+  it('does not mutate cohort filters when serializing', () => {
+    const before = JSON.stringify(settings);
+    comparisonParams('', settings);
+    expect(JSON.stringify(settings)).toBe(before);
+  });
+
+  it('allows validation to reject invalid global dates before requesting comparisons', () => {
+    const params = new URLSearchParams(comparisonParams('from=2024-12-31&to=2024-01-01', settings));
+    expect(comparisonQuerySchema.safeParse(Object.fromEntries(params)).success).toBe(false);
+  });
+});
+
+describe('comparison values and neutral differences', () => {
+  it.each<ComparisonMetric>(['quality', 'regularity', 'efficiency'])(
+    'displays %s as percentages and differences as signed percentage points',
+    (metric) => {
+      expect(comparisonValue(metric, 81.25)).toBe('81.25%');
+      expect(comparisonDelta(metric, 2.25)).toBe('↑ +2.25 pp');
+      expect(comparisonDelta(metric, -2.25)).toBe('↓ −2.25 pp');
+    },
+  );
+
+  it.each<ComparisonMetric>(['asleep', 'inBed'])(
+    'scales %s seconds to hours, but differences to minutes',
+    (metric) => {
+      expect(comparisonValue(metric, 27000)).toBe('7.5 h');
+      expect(comparisonDelta(metric, 1800)).toBe('↑ +30 min');
+      expect(comparisonDelta(metric, -90)).toBe('↓ −1.5 min');
+    },
+  );
+
+  it.each<ComparisonMetric>(['onset', 'snoring'])(
+    'scales %s seconds and differences to minutes',
+    (metric) => {
+      expect(comparisonValue(metric, 750)).toBe('12.5 min');
+      expect(comparisonDelta(metric, 90)).toBe('↑ +1.5 min');
+    },
+  );
+
+  it('distinguishes real zeros from absent or non-finite results', () => {
+    expect(comparisonValue('quality', 0)).toBe('0%');
+    expect(comparisonValue('asleep', 0)).toBe('0 h');
+    expect(comparisonValue('quality', null)).toBe('Not recorded');
+    expect(comparisonValue('quality', NaN)).toBe('Not recorded');
+    expect(comparisonValue('quality', Infinity)).toBe('Not recorded');
+    expect(comparisonDelta('quality', null)).toBe('Not available');
+    expect(comparisonDelta('asleep', NaN)).toBe('Not available');
+    expect(comparisonDelta('quality', 0)).toBe('0 pp');
+    expect(comparisonDelta('asleep', 0)).toBe('0 min');
+  });
+
+  it('does not render misleading signed zero or an arrow for rounded-zero differences', () => {
+    expect(comparisonDelta('quality', -0.001)).toBe('0 pp');
+    expect(comparisonDelta('asleep', -0.01)).toBe('0 min');
+    expect(comparisonDelta('quality', 0.001)).toBe('0 pp');
+  });
+});
+
+describe('comparison ranking', () => {
+  const groups = [
+    group('Missing', { mean: null, median: null, delta: null, measuredCount: 0 }),
+    group('Lower', { mean: 60, median: 59, delta: -10, count: 12, measuredCount: 10 }),
+    group('Higher', { mean: 90, median: 89, delta: 20, count: 6, measuredCount: 5 }),
+  ];
+
+  it.each(['asc', 'desc'] as const)('sorts null outcomes last in %s order', (direction) => {
+    const sorted = sortComparisonGroups(groups, 'mean', direction);
+    expect(sorted[2].label).toBe('Missing');
+    expect(sorted[0].label).toBe(direction === 'asc' ? 'Lower' : 'Higher');
+  });
+
+  it('supports median, complement delta, night count, and measured count sorting', () => {
+    expect(sortComparisonGroups(groups, 'median', 'desc')[0].label).toBe('Higher');
+    expect(sortComparisonGroups(groups, 'delta', 'asc')[0].label).toBe('Lower');
+    expect(sortComparisonGroups(groups, 'count', 'desc')[0].label).toBe('Lower');
+    expect(sortComparisonGroups(groups, 'measuredCount', 'desc')[0].label).toBe('Lower');
+  });
+
+  it('breaks tied or missing values by label without changing the API array', () => {
+    const original = [
+      group('Zebra'),
+      group('Alpha'),
+      group('No Z', { mean: null }),
+      group('No A', { mean: null }),
+    ];
+    expect(sortComparisonGroups(original, 'mean', 'desc').map((item) => item.label)).toEqual([
+      'Alpha',
+      'Zebra',
+      'No A',
+      'No Z',
+    ]);
+    expect(original.map((item) => item.label)).toEqual(['Zebra', 'Alpha', 'No Z', 'No A']);
+  });
+
+  it('handles an empty ranking', () => {
+    expect(sortComparisonGroups([], 'mean', 'desc')).toEqual([]);
+  });
+});

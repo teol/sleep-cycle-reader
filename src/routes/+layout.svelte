@@ -1,11 +1,10 @@
 <script lang="ts">
   import '../app.css';
-  let { children } = $props();
-</script>
+  import { onMount } from 'svelte';
+  import { initializeTheme } from '#lib/theme';
 
-<svelte:head>
-  <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-  <meta name="theme-color" content="#f8f7f3" />
-</svelte:head>
+  let { children } = $props();
+  onMount(initializeTheme);
+</script>
 
 {@render children()}

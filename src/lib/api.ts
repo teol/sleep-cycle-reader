@@ -1,4 +1,5 @@
 import type { DashboardResponse, ImportResult, SleepNight } from './contracts';
+import type { ComparisonResponse } from './filters';
 
 const API_BASE = '/api';
 
@@ -18,6 +19,10 @@ export async function dashboard(params: string, signal: AbortSignal): Promise<Da
   return responseBody<DashboardResponse>(
     await fetch(`${API_BASE}/dashboard?${params}`, { signal }),
   );
+}
+
+export async function compare(params: string, signal: AbortSignal): Promise<ComparisonResponse> {
+  return responseBody<ComparisonResponse>(await fetch(`${API_BASE}/compare?${params}`, { signal }));
 }
 
 export async function night(id: string, signal: AbortSignal): Promise<SleepNight> {

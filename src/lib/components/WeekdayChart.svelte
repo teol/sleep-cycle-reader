@@ -49,7 +49,7 @@
               width="26"
               height={Math.max(3, height)}
               rx="6"
-              fill={point.count ? 'currentColor' : '#ece9e3'}
+              fill={point.count ? 'currentColor' : 'var(--chart-empty)'}
             /></svg
           >
           <span>{point.label.slice(0, 1)}</span>
