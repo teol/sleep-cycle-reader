@@ -1,0 +1,97 @@
+import { z } from 'zod';
+
+export const sortKeys = ['date', 'quality', 'asleep', 'inBed', 'regularity', 'snoring'] as const;
+export const dashboardQuerySchema = z
+  .object({
+    from: z.iso.date().optional(),
+    to: z.iso.date().optional(),
+    minQuality: z.coerce.number().min(0).max(100).default(0),
+    search: z.string().trim().max(200).default(''),
+    sort: z.enum(sortKeys).default('date'),
+    order: z.enum(['asc', 'desc']).default('desc'),
+    page: z.coerce.number().int().min(1).max(100000).default(1),
+    pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  })
+  .refine((value) => !value.from || !value.to || value.from <= value.to, {
+    message: 'Start date must not be after end date.',
+    path: ['to'],
+  });
+export type DashboardQuery = z.infer<typeof dashboardQuerySchema>;
+export type SortKey = (typeof sortKeys)[number];
+
+export interface SleepNight {
+  id: string;
+  /** Original wall-clock timestamps: the export does not include a time zone. */
+  bedtime: string;
+  wakeTime: string;
+  date: string;
+  quality: number;
+  inBed: number;
+  asleep: number;
+  onset: number;
+  regularity: number | null;
+  didSnore: boolean;
+  snoring: number;
+  otherSnoring: number | null;
+  coughing: number | null;
+  steps: number | null;
+  temperature: number | null;
+  weather: string | null;
+  pressure: number | null;
+  city: string | null;
+  breathing: number | null;
+  noise: number | null;
+  light: number | null;
+  alertness: number | null;
+  reactionTime: number | null;
+  accuracy: number | null;
+  movements: number | null;
+  wakeWindowStart: string | null;
+  wakeWindowEnd: string | null;
+  notes: string;
+}
+
+export interface Summary {
+  count: number;
+  averageQuality: number | null;
+  averageAsleep: number | null;
+  averageInBed: number | null;
+  averageRegularity: number | null;
+  averageOnset: number | null;
+  averageSnoring: number | null;
+  efficiency: number | null;
+  goalNights: number;
+}
+export interface TrendPoint {
+  id: string;
+  date: string;
+  quality: number;
+  asleep: number;
+  inBed: number;
+  regularity: number | null;
+  snoring: number;
+}
+export interface WeekdayPoint {
+  /** Monday = 0, Sunday = 6. */
+  day: number;
+  label: string;
+  count: number;
+  averageAsleep: number | null;
+  averageQuality: number | null;
+}
+export interface DashboardResponse {
+  summary: Summary;
+  nights: SleepNight[];
+  trend: TrendPoint[];
+  weekdays: WeekdayPoint[];
+  pagination: { page: number; pageSize: number; total: number; pages: number };
+  dataset: { count: number; firstDate: string | null; lastDate: string | null };
+}
+export interface ImportResult {
+  inserted: number;
+  skipped: number;
+  total: number;
+}
+export interface ApiError {
+  error: string;
+}

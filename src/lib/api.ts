@@ -1,0 +1,42 @@
+import type { DashboardResponse, ImportResult, SleepNight } from './contracts';
+
+const API_BASE = '/api';
+
+async function responseBody<T>(response: Response): Promise<T> {
+  const body = await response.json().catch(() => null);
+  if (!response.ok)
+    throw new Error(
+      typeof body?.error === 'string'
+        ? body.error
+        : `Request failed (${response.status}). Please try again.`,
+    );
+  if (!body) throw new Error('The server returned an unreadable response. Please try again.');
+  return body as T;
+}
+
+export async function dashboard(params: string, signal: AbortSignal): Promise<DashboardResponse> {
+  return responseBody<DashboardResponse>(
+    await fetch(`${API_BASE}/dashboard?${params}`, { signal }),
+  );
+}
+
+export async function night(id: string, signal: AbortSignal): Promise<SleepNight> {
+  return responseBody<SleepNight>(
+    await fetch(`${API_BASE}/nights/${encodeURIComponent(id)}`, { signal }),
+  );
+}
+
+async function importFile(file: File, signal: AbortSignal): Promise<ImportResult> {
+  const form = new FormData();
+  form.append('file', file);
+  return responseBody<ImportResult>(
+    await fetch(`${API_BASE}/import`, {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'sleep-cycle-reader' },
+      body: form,
+      signal,
+    }),
+  );
+}
+
+export { importFile as import };

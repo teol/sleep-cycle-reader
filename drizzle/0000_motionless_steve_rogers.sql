@@ -1,0 +1,32 @@
+CREATE TABLE `sleep_nights` (
+	`id` text PRIMARY KEY NOT NULL,
+	`bedtime` text NOT NULL,
+	`wake_time` text NOT NULL,
+	`date` text NOT NULL,
+	`quality` real NOT NULL,
+	`in_bed` real NOT NULL,
+	`asleep` real NOT NULL,
+	`onset` real NOT NULL,
+	`regularity` real,
+	`did_snore` integer NOT NULL,
+	`snoring` real NOT NULL,
+	`other_snoring` real,
+	`coughing` real,
+	`steps` integer,
+	`temperature` real,
+	`weather` text,
+	`pressure` real,
+	`city` text,
+	`breathing` real,
+	`noise` real,
+	`light` real,
+	`alertness` real,
+	`reaction_time` real,
+	`accuracy` real,
+	`movements` real,
+	`wake_window_start` text,
+	`wake_window_end` text,
+	`notes` text NOT NULL
+);
+--> statement-breakpoint
+CREATE INDEX `sleep_nights_date_idx` ON `sleep_nights` (`date`);
