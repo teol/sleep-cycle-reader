@@ -3,6 +3,7 @@ import { app, BrowserWindow, dialog, Menu, protocol, session } from 'electron';
 import { createApp } from '../server/app.js';
 import { projectRoot } from '../server/config.js';
 import { APP_ORIGIN, APP_SCHEME, createProtocolHandler, isAppUrl } from './protocol.js';
+import { startupErrorMessage } from './startup-error.js';
 
 const PRODUCT_NAME = 'Sleep Cycle Reader';
 
@@ -81,10 +82,10 @@ async function start() {
 }
 
 app.setName(PRODUCT_NAME);
-// Tests override this location to use a disposable profile instead of real sleep data.
 // Development builds may apply unreleased migrations, so they never open the installed
 // application's database. A separate folder also gives them their own single-instance lock.
 const profileName = app.isPackaged ? PRODUCT_NAME : `${PRODUCT_NAME} (development)`;
+// Tests override this location to use a disposable profile instead of real sleep data.
 app.setPath(
   'userData',
   resolve(process.env.SLEEP_CYCLE_USER_DATA_DIR || join(app.getPath('appData'), profileName)),
@@ -120,12 +121,8 @@ app.on('will-quit', (event) => {
 });
 
 if (app.requestSingleInstanceLock()) {
-  start().catch(() => {
-    // Dependency errors may contain private paths, so keep the message generic.
-    dialog.showErrorBox(
-      `Unable to start ${PRODUCT_NAME}`,
-      'The local sleep database could not be opened. Check that your disk is not full and that the application can write to its data folder, then try again.',
-    );
+  start().catch((error: unknown) => {
+    dialog.showErrorBox(`Unable to start ${PRODUCT_NAME}`, startupErrorMessage(error));
     app.exit(1);
   });
 } else {
