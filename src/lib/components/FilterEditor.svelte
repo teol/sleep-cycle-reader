@@ -128,6 +128,14 @@
     };
   });
 
+  // Opens for existing measurement rules, then belongs to the reader: refreshed counts must not
+  // close it again.
+  let measurementsOpen = $state(false);
+  let hasMetrics = $derived(activeMetrics.length > 0);
+  $effect(() => {
+    if (hasMetrics) measurementsOpen = true;
+  });
+
   function setField<K extends keyof SleepFilters>(key: K, value: SleepFilters[K] | '') {
     if (value === '' || value === undefined || (Array.isArray(value) && !value.length)) {
       delete draft[key];
@@ -455,7 +463,7 @@
       </p>
     </div>
   </details>
-  <details class="disclosure" open={activeMetrics.length > 0}>
+  <details class="disclosure" bind:open={measurementsOpen}>
     <summary
       >Measurements <span class="count"
         >{activeMetrics.length

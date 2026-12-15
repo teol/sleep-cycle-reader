@@ -232,6 +232,24 @@ test('choices and counts follow the other filters, before anything is applied', 
   await expect(page.locator('.results-status')).toHaveText('14 of 35 nights');
 });
 
+test('counts arriving late do not close the section being read', async ({ page }) => {
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.goto('/');
+  await importSamples(page);
+  await page.route('**/api/options**', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.getByRole('button', { name: 'Filters' }).click();
+  const filters = page.locator('#filters-panel');
+  const sections = filters.locator('details.disclosure');
+  for (const section of await sections.all()) await section.locator(':scope > summary').click();
+  release();
+  await expect(filters.getByRole('status')).toHaveText('35 nights match');
+  for (const section of await sections.all()) await expect(section).toHaveAttribute('open', '');
+});
+
 test('theme controls still work when browser storage is blocked', async ({ page }) => {
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', {
