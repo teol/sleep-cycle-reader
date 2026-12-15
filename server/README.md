@@ -31,7 +31,8 @@ require `X-Requested-With: sleep-cycle-reader`, and exactly one multipart file, 
 most 16 MiB. CSV records are limited to 64 KiB. No request, CSV content, or file-path
 logging is enabled by default. API responses use `Cache-Control: no-store`.
 
-CSV imports require all 26 named columns (reordering and extra columns are allowed),
+CSV imports require the 23 named non-alertness columns; the three `Alertness ...`
+columns are optional and read as null when absent (reordering and extra columns are allowed). Imports
 validate every row, and insert atomically. IDs hash the original validated bedtime
 and wake-time pair. Existing IDs are skipped, never overwritten. Optional empty or
 em-dash fields become null (notes remain a string). Timestamp values are wall-clock

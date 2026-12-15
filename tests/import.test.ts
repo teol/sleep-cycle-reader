@@ -71,6 +71,26 @@ describe('Sleep Cycle CSV parser', () => {
     expect(parseSleepCsv(csv([{}], { columns }))).toEqual(parseSleepCsv(csv()));
   });
 
+  it('accepts exports without the alertness columns, reading them as null', () => {
+    const columns = CSV_COLUMNS.filter((column) => !column.startsWith('Alertness'));
+    const [night] = parseSleepCsv(csv([{}], { columns }));
+    expect(night).toEqual({
+      ...parseSleepCsv(csv())[0],
+      alertness: null,
+      reactionTime: null,
+      accuracy: null,
+    });
+  });
+
+  it('still rejects a header missing a required column, naming only required columns', () => {
+    const columns = CSV_COLUMNS.filter(
+      (column) => column !== 'Steps' && !column.startsWith('Alertness'),
+    );
+    expect(() => parseSleepCsv(csv([{}], { columns }))).toThrow(
+      'CSV is missing required columns: Steps.',
+    );
+  });
+
   it('represents absent optional fields as null and absent notes as an empty string', () => {
     const emptyColumns = [
       'Regularity',

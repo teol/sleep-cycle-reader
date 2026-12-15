@@ -37,6 +37,19 @@ export const CSV_COLUMNS = [
 ] as const;
 type Column = (typeof CSV_COLUMNS)[number];
 
+/**
+ * Columns Sleep Cycle omits from exports when the feature was never used (e.g. no alertness test
+ * ever taken). An absent optional column reads as empty on every row, so its values become null.
+ */
+export const OPTIONAL_CSV_COLUMNS: ReadonlySet<Column> = new Set([
+  'Alertness score',
+  'Alertness reaction time (seconds)',
+  'Alertness accuracy',
+]);
+export const REQUIRED_CSV_COLUMNS = CSV_COLUMNS.filter(
+  (column) => !OPTIONAL_CSV_COLUMNS.has(column),
+);
+
 export class ImportError extends Error {
   constructor(
     message: string,
@@ -102,10 +115,12 @@ export function parseSleepCsv(input: Buffer | string): SleepNight[] {
   }
   const header = records.shift()?.map((value) => value.trim());
   if (!header)
-    throw new ImportError('CSV is empty; a header with all 26 required columns is required.');
+    throw new ImportError(
+      `CSV is empty; a header with all ${REQUIRED_CSV_COLUMNS.length} required columns is required.`,
+    );
   if (new Set(header).size !== header.length)
     throw new ImportError('CSV header contains duplicate column names.');
-  const missing = CSV_COLUMNS.filter((column) => !header.includes(column));
+  const missing = REQUIRED_CSV_COLUMNS.filter((column) => !header.includes(column));
   if (missing.length)
     throw new ImportError(`CSV is missing required columns: ${missing.join(', ')}.`);
   const positions = Object.fromEntries(
@@ -115,7 +130,8 @@ export function parseSleepCsv(input: Buffer | string): SleepNight[] {
     const row = index + 2;
     if (record.length !== header.length)
       throw new ImportError(`Row ${row}: column count does not match the header.`);
-    const raw = (column: Column) => record[positions[column]]!;
+    // An absent optional column (position -1) reads as an empty value.
+    const raw = (column: Column) => (positions[column] < 0 ? '' : record[positions[column]]!);
     const value = (column: Column) => raw(column).trim();
     const optional = (column: Column) => {
       const v = value(column);

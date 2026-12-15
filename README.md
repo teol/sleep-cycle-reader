@@ -175,6 +175,8 @@ The dashboard does not claim statistical significance.
 - The importer reads all **26 fields** in the supported Sleep Cycle export, including notes and
   less frequently recorded metrics. The night detail view makes these available without crowding
   the dashboard.
+- The three **Alertness** columns are optional: Sleep Cycle leaves them out of the export when no
+  alertness test was ever taken, and those values are then stored as `null`.
 - Percentages are normalized as numeric percentage values; durations are stored in seconds.
   Missing optional measurements remain `null`, not zero.
 - Import is validated and **all-or-nothing**: an invalid row rejects the import rather than leaving
