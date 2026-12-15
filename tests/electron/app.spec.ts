@@ -43,8 +43,20 @@ test('imports nights and keeps them and the theme after a restart', async () => 
     buffer: Buffer.from(browserCsv),
   });
   await expect(first.page.locator('.results-status')).toHaveText('35 nights');
-  await first.page.getByRole('radio', { name: 'Dark' }).check({ force: true });
-  await expect(first.page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  // Choose the theme the system does not ask for, so following it cannot pass for a saved choice.
+  const systemTheme = await first.page.evaluate(() =>
+    matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+  );
+  const chosen = systemTheme === 'dark' ? 'light' : 'dark';
+  const html = first.page.locator('html');
+  await expect(html).toHaveAttribute('data-theme', systemTheme);
+  await first.page
+    .getByRole('radio', { name: chosen === 'dark' ? 'Dark' : 'Light' })
+    .click({ force: true });
+  await expect(html).toHaveAttribute('data-theme', chosen);
+  expect(await first.page.evaluate(() => localStorage.getItem('sleep-cycle-reader:theme'))).toBe(
+    chosen,
+  );
 
   // Native menu commands reach the sandboxed page.
   await first.app.evaluate(({ Menu }) => {
@@ -94,7 +106,7 @@ test('imports nights and keeps them and the theme after a restart', async () => 
   );
   await expect(second.page.locator('.welcome')).toHaveCount(0);
   await expect(second.page.locator('html')).not.toHaveAttribute('data-saw-welcome');
-  await expect(second.page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(second.page.locator('html')).toHaveAttribute('data-theme', chosen);
   await second.app.close();
 });
 
