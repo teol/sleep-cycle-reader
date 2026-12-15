@@ -62,9 +62,13 @@
       const bottom = top + (free * item.share) / total;
       offset = bottom;
       const reach = item.key === 'asleep' ? [...item.values, TARGET] : item.values;
+      // One step below the ceiling at most: the axis needs a height even when every value is 100%.
       const low = Math.max(
         0,
-        Math.floor(reach.reduce((a, b) => Math.min(a, b), Infinity) / item.step) * item.step,
+        Math.min(
+          item.ceiling - item.step,
+          Math.floor(reach.reduce((a, b) => Math.min(a, b), Infinity) / item.step) * item.step,
+        ),
       );
       const high = Math.min(
         item.ceiling,
