@@ -102,3 +102,23 @@ test('choices that could not be counted again are withdrawn, except selected one
   await expect(cities).toHaveCount(2);
   await cities.first().uncheck();
 });
+
+test('an invalid minimum is explained and replaced by the one in use', async ({ page }) => {
+  await page.goto('/');
+  await importSamples(page);
+  await openView(page, 'Compare');
+  const minimum = page.getByLabel('Minimum nights per group');
+  await minimum.fill('10');
+  await minimum.press('Tab');
+  await expect(page.locator('.results tbody tr').first()).toBeVisible();
+  for (const invalid of ['0', '', '2.5']) {
+    await minimum.fill(invalid);
+    await minimum.press('Tab');
+    await expect(minimum).toHaveValue('10');
+    await expect(page.locator('.settings').getByRole('alert')).toContainText('Still using 10');
+  }
+  await minimum.fill('5');
+  await minimum.press('Tab');
+  await expect(minimum).toHaveValue('5');
+  await expect(page.locator('.settings').getByRole('alert')).toHaveCount(0);
+});

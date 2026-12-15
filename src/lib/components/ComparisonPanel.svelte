@@ -57,6 +57,7 @@
   let direction = $state<'asc' | 'desc'>('desc');
   let cohortSection: HTMLElement;
   let cohortsOpen = $state(false);
+  let minimumError = $state('');
 
   let params = $derived(comparisonParams(query, { ...settings, a, b }));
   let requestKey = $derived(JSON.stringify([params, refresh, retry]));
@@ -85,8 +86,8 @@
   $effect(() => {
     const key = requestKey;
     const serialized = params;
-    response = null;
     if (!active || untrack(() => responseKey) === key) return;
+    response = null;
     responseKey = '';
     error = '';
     errorKey = '';
@@ -105,7 +106,15 @@
 
   function setMinimum(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
-    if (input.reportValidity()) settings.minNights = input.valueAsNumber;
+    minimumError = '';
+    if (input.validity.valid) {
+      settings.minNights = input.valueAsNumber;
+      return;
+    }
+    // The field must never show a number other than the one the results use.
+    const kept = settings.minNights.toLocaleString('en-US');
+    minimumError = `Enter a whole number from 1 to 100,000. Still using ${kept}.`;
+    input.value = String(settings.minNights);
   }
 
   function compareGroup(group: ComparisonGroup) {
@@ -195,6 +204,7 @@
           value={settings.minNights}
           onchange={setMinimum}
         />
+        {#if minimumError}<span class="field-error" role="alert">{minimumError}</span>{/if}
       </label>
       <label for={`${uid}-sort`}
         >Rank by
@@ -436,6 +446,7 @@
   }
   .settings {
     display: flex;
+    align-items: flex-start;
     flex-wrap: wrap;
     gap: 10px;
   }
@@ -451,6 +462,10 @@
   }
   .hint {
     color: var(--ink-2);
+  }
+  .field-error {
+    max-width: 15em;
+    color: var(--danger);
   }
   h2 {
     font-size: 15px;
