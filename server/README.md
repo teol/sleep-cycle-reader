@@ -13,6 +13,10 @@ returns a ready Fastify instance for `inject()`. It does not import anything unl
 `csvPath` is explicitly provided. `databasePath` defaults to the project's `data/sleep.sqlite`;
 `:memory:` is useful for tests. Call `app.close()` to release the database.
 
+The desktop application (`electron/main.ts`) uses the same `createApp` with a database in
+the user's data folder, and calls `inject()` from its `app://` protocol handler instead of
+listening on a port. `dist/electron.js` must stay directly under `dist/` too.
+
 The executable reads `PORT` (default `3210`), `DATABASE_PATH`, and `SLEEP_CSV_PATH`.
 When `SLEEP_CSV_PATH` is unset, it imports the root `My complete sleep data.csv` only
 if present. Set `SLEEP_CSV_PATH=''` to disable startup import, even if that file exists.

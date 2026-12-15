@@ -4,8 +4,9 @@ import { parse } from 'csv-parse/sync';
 import type { ImportResult, SleepNight } from '../src/lib/contracts.js';
 import type { SleepDatabase } from './database.js';
 import { nights } from './schema.js';
+import { MAX_CSV_BYTES } from '../src/lib/limits.js';
 
-export const MAX_CSV_BYTES = 16 * 1024 * 1024;
+export { MAX_CSV_BYTES };
 export const CSV_COLUMNS = [
   'Went to bed',
   'Woke up',

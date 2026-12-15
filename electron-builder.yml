@@ -1,0 +1,70 @@
+appId: io.github.teol.sleep-cycle-reader
+productName: Sleep Cycle Reader
+artifactName: sleep-cycle-reader-${version}-${os}-${arch}.${ext}
+
+directories:
+  # SvelteKit already writes to build/, electron-builder's default resources directory.
+  buildResources: resources
+  output: release
+
+files:
+  - dist/**
+  - build/**
+  - drizzle/**
+  - package.json
+  # better-sqlite3 ships Node-API binaries for every platform: each platform below keeps its own.
+  # Those lists need a positive pattern too: with exclusions only, electron-builder adds every file.
+  - '!node_modules/better-sqlite3/{build,deps,src,binding.gyp}'
+
+# Node-API binaries work in Electron without being recompiled.
+npmRebuild: false
+
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  onlyLoadAppFromAsar: true
+
+mac:
+  files:
+    - package.json
+    - '!node_modules/better-sqlite3/prebuilds/!(darwin-${arch}.node)'
+  category: public.app-category.healthcare-fitness
+  # Ad hoc signature: no Apple Developer certificate yet. The hardened runtime would refuse to
+  # load the native SQLite module without a shared team identifier.
+  identity: '-'
+  hardenedRuntime: false
+  target:
+    - target: dmg
+      arch: [arm64, x64]
+
+win:
+  files:
+    - package.json
+    - '!node_modules/better-sqlite3/prebuilds/!(win32-${arch}.node)'
+  target:
+    - target: nsis
+      arch: [x64]
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  # Never remove the sleep database when uninstalling.
+  deleteAppDataOnUninstall: false
+
+linux:
+  files:
+    - package.json
+    - '!node_modules/better-sqlite3/prebuilds/!(linux-${arch}.node)'
+  category: Utility
+  maintainer: teol <teol@users.noreply.github.com>
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+
+publish: null
+
+# Fails the build if anything but the application and its dependencies was packaged.
+afterPack: ./scripts/verify-package.mjs

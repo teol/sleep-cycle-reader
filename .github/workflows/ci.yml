@@ -2,12 +2,14 @@ name: CI
 
 on:
   pull_request:
+  # Reused by release.yml before packaging a commit from main.
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -48,3 +50,11 @@ jobs:
       - name: Browser smoke tests (desktop and mobile)
         if: matrix.node == '22'
         run: yarn test:e2e
+      - name: Package desktop application without installers
+        if: matrix.node == '22'
+        run: yarn electron-builder --linux dir --publish never
+      - name: Packaged desktop application smoke test
+        if: matrix.node == '22'
+        env:
+          ELECTRON_APP_PATH: ${{ github.workspace }}/release/linux-unpacked/sleep-cycle-reader
+        run: xvfb-run --auto-servernum yarn test:electron

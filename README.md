@@ -4,7 +4,37 @@ A private, local-first dashboard for exploring your Sleep Cycle CSV exports. Imp
 history, browse trends and weekday patterns, filter and sort nights, and open a night for its full
 metrics and notes. No account or hosted service is required.
 
-## Requirements
+Use it as a **desktop application** on macOS, Windows, or Linux, or run it from source as a
+**local web server**.
+
+## Desktop application
+
+Download the installer for your system from the
+[latest release](https://github.com/teol/sleep-cycle-reader/releases/latest), then import your Sleep
+Cycle CSV export from the dashboard. Node.js is not required.
+
+| System                | File                                                              |
+| --------------------- | ----------------------------------------------------------------- |
+| macOS (Apple Silicon) | `…-mac-arm64.dmg`                                                 |
+| macOS (Intel)         | `…-mac-x64.dmg`                                                   |
+| Windows (x64)         | `…-win-x64.exe`                                                   |
+| Linux (x64)           | `…-linux-amd64.deb` (Debian, Ubuntu) or `…-linux-x86_64.AppImage` |
+
+**The installers are not signed with a paid developer certificate**, so your system warns you the
+first time. Compare the file with `SHA256SUMS` in the release if you want to check the download.
+
+- **macOS:** open the application once and dismiss the warning, then choose **Open Anyway** in
+  **System Settings → Privacy & Security**.
+- **Windows:** in the SmartScreen window, choose **More info**, then **Run anyway**.
+- **Linux:** prefer the `.deb` on Ubuntu 24.04 and later, whose security restrictions can prevent
+  AppImages from starting. Make an AppImage executable with `chmod +x` before opening it.
+
+The desktop application opens no network port and does not update itself: install a newer release
+over the existing one to update. Its database is separate from the web server's and starts empty.
+
+## Run from source
+
+### Requirements
 
 - **Node.js 22.22+ on the 22.x line, or Node.js 24.x LTS**.
 - **Yarn 4.18.1**, selected by `packageManager` through Corepack. Install Corepack separately if your
@@ -13,7 +43,7 @@ metrics and notes. No account or hosted service is required.
   Python and a C/C++ compiler (for example, Xcode Command Line Tools on macOS or build-essential on
   Linux).
 
-## Quick start
+### Quick start
 
 From the repository root:
 
@@ -64,6 +94,20 @@ To choose a different startup export, quote paths containing spaces:
 ```sh
 SLEEP_CSV_PATH='/absolute/path/to/sleep export.csv' yarn dev
 ```
+
+### Desktop application from source
+
+```sh
+yarn build
+yarn start:electron
+```
+
+`yarn package` builds installers for the current operating system in `release/`. Packaging stops if
+anything other than the application and its dependencies, such as a local export or database, would be
+included. The environment variables above configure the web server only.
+
+Started from source, the application uses a separate `Sleep Cycle Reader (development)` data folder, so
+unreleased migrations never touch the installed application's database. Both can be open at once.
 
 ## Explore and compare
 
@@ -130,9 +174,17 @@ The dashboard does not claim statistical significance.
 
 ## Privacy, storage, and backups
 
-Your export is sent only to the local backend and stored in SQLite, by default at
-`data/sleep.sqlite`. Application data stays on your machine: there is no telemetry, analytics,
-remote font loading, or cloud sync. Installing dependencies and checking for updates still require
+Your export is sent only to the local backend and stored in SQLite. The web server uses
+`data/sleep.sqlite` by default. The desktop application uses `sleep.sqlite` in its data folder, which
+uninstalling does not remove:
+
+| System  | Desktop data folder                                 |
+| ------- | --------------------------------------------------- |
+| macOS   | `~/Library/Application Support/Sleep Cycle Reader/` |
+| Windows | `%APPDATA%\Sleep Cycle Reader\`                     |
+| Linux   | `~/.config/Sleep Cycle Reader/`                     |
+
+Application data stays on your machine: there is no telemetry, analytics, remote font loading, or cloud sync. Installing dependencies and checking for updates still require
 network access; they are separate from using the dashboard.
 
 - **Do not expose either server to your LAN or the Internet.** This is a single-user, loopback-only
@@ -141,8 +193,8 @@ network access; they are separate from using the dashboard.
 - **There is no application-level encryption at rest.** Anyone with access to the database or its
   backups can read sensitive sleep history, notes, and location fields. Use appropriate OS account,
   filesystem, and disk-encryption protections.
-- Backups are manual. Stop the backend completely before copying the SQLite database to a secure
-  location. Do not copy only the main database file while the process is writing: SQLite may have
+- Backups are manual. Stop the backend or quit the desktop application completely before copying the
+  SQLite database to a secure location. Do not copy only the main database file while the process is writing: SQLite may have
   companion journal/WAL files. Restore a backup only while the backend is stopped as well.
 - Personal exports, `data/`, SQLite files, and `.env` files are ignored by Git. **All `*.csv` files
   are ignored**, not only the default export. Do not force-add real sleep data, databases, screenshots
@@ -156,11 +208,13 @@ network access; they are separate from using the dashboard.
 | UI       | Tailwind CSS 4, DaisyUI 5, and local Lucide icons; charts and night details run in the browser.                |
 | Service  | Fastify 5 provides the HTTP API and serves static assets in production.                                        |
 | Storage  | Drizzle ORM over SQLite via native `better-sqlite3`, owned by the backend process.                             |
+| Desktop  | Electron hosts the same service in its main process and packages it with electron-builder.                     |
 | Boundary | A renderer-side HTTP adapter and shared TypeScript contracts keep Node.js and database code out of the client. |
 
-The renderer talks to the service over HTTP rather than opening SQLite directly. This boundary also
-leaves room for a future Electron main process to host the same service on an ephemeral loopback
-port. **This repository is not currently a packaged Electron application.**
+The renderer talks to the service over HTTP rather than opening SQLite directly. In the desktop
+application, requests to the private `app://` scheme are passed to Fastify in memory
+(`electron/protocol.ts`): no port is opened, and the fixed origin keeps browser storage across
+launches.
 
 ## Development and validation
 
@@ -186,14 +240,29 @@ The test backend uses an isolated in-memory database and disables automatic impo
 your export or writes to your real database. Screenshots and traces contain synthetic records only
 and are ignored by Git.
 
+The desktop smoke test imports synthetic records into a temporary profile and restarts the
+application. Set `ELECTRON_APP_PATH` to test a packaged executable instead of the local build:
+
+```sh
+yarn build
+yarn test:electron
+```
+
 `yarn db:generate` generates Drizzle migration artifacts when changing the schema; review generated
 changes before using them. Use synthetic, non-personal data for tests. Keep fixture data in
 TypeScript (for example, strings in `.ts` files), not tracked `.csv` files.
 
 Pull-request CI runs an immutable install, type checks, coverage tests, the production build, and
-formatting checks on Ubuntu with Node.js 22 and 24, plus Chromium desktop/mobile smoke tests on Node.js 22.
-The workflow triggers on pull requests only, not pushes to `main`. Dependabot checks weekly and groups the
-frontend/testing toolchain to keep tightly coupled Svelte, Vite, and Vitest packages together.
+formatting checks on Ubuntu with Node.js 22 and 24, plus Chromium
+desktop/mobile smoke tests on Node.js 22. It also packages the Linux application without building its
+installers, and runs the desktop smoke test on it.
+
+Every push to `main` runs the same checks, then packages and tests the application on macOS, Windows,
+and Linux. If all three succeed, the installers are published as a GitHub release. The version takes its
+major and minor numbers from `package.json` and its patch number from the workflow run. Pull requests
+never publish.
+
+Dependabot checks weekly and groups the frontend/testing toolchain to keep tightly coupled Svelte, Vite, and Vitest packages together.
 Security updates have a separate group.
 
 ## Limitations
@@ -204,5 +273,5 @@ Security updates have a separate group.
   database is provided. Imported records are not updated by duplicate imports.
 - Timezone information cannot be recovered from the export; travel and daylight-saving transitions
   may be ambiguous. Missing measurements must not be interpreted as recorded zeros.
-- Automated checks do not replace manual accessibility testing. Electron packaging and desktop
-  integration are not implemented or tested yet.
+- Automated checks do not replace manual accessibility testing. The Intel macOS
+  build is packaged but not launched by CI.
