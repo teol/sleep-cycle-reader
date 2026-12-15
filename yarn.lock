@@ -866,16 +866,16 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@fastify/multipart@npm:^10.1.6":
-  version: 10.1.6
-  resolution: "@fastify/multipart@npm:10.1.6"
+"@fastify/multipart@npm:^10.1.10":
+  version: 10.1.10
+  resolution: "@fastify/multipart@npm:10.1.10"
   dependencies:
     "@fastify/busboy": "npm:^3.0.0"
     "@fastify/deepmerge": "npm:^3.0.0"
     "@fastify/error": "npm:^4.0.0"
     fastify-plugin: "npm:^6.0.0"
     secure-json-parse: "npm:^4.0.0"
-  checksum: 10c0/42544cf5239a323f07eae3f72e48f1c6b137cdda4f6fe3f4ae7aebed5df8a9140513f40961bc22270da9cd10cdca7226dde9e942e90fa39b2cf61f44f72c7276
+  checksum: 10c0/fb08c7b6fcaf26174dc3078d0202cc7d4773ae5305a398e7e572ff0b075143a6eb1e4fcb9e29013d319e51a35f079c8844d3fdcfd3581d8cd2a28d0da81657b0
   languageName: node
   linkType: hard
 
@@ -3784,7 +3784,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "sleep-cycle-reader@workspace:."
   dependencies:
-    "@fastify/multipart": "npm:^10.1.6"
+    "@fastify/multipart": "npm:^10.1.10"
     "@fastify/static": "npm:^10.1.7"
     "@opentelemetry/api": "npm:^1.9.0"
     "@playwright/test": "npm:^1.64.1"
