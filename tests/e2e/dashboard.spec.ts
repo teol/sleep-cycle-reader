@@ -57,8 +57,18 @@ test('import, explore, filter, sort and inspect nights on a local production bui
   ).toBeVisible();
   await expect(page.locator('.results-status')).toContainText('35 nights in view');
 
+  // Journal paging and sorting must not reload the comparison panel.
+  await expect(page.getByRole('heading', { name: 'Sleep quality by notes' })).toBeVisible();
+  const compareRequests: string[] = [];
+  page.on('request', (entry) => {
+    if (entry.url().includes('/api/compare')) compareRequests.push(entry.url());
+  });
+  await page.getByRole('button', { name: 'Quality', exact: true }).click();
+  await expect(page.locator('.sleep-table tbody tr').first()).toContainText('84%');
+  await page.getByRole('button', { name: 'Wake date', exact: true }).click();
   await page.getByRole('button', { name: 'Next page', exact: true }).click();
   await expect(page.locator('.page-number')).toHaveText('2 / 4');
+  expect(compareRequests).toEqual([]);
   await page.getByRole('button', { name: 'Last 30 days', exact: true }).click();
   await expect(page.locator('.results-status')).toContainText('30 nights in view');
   await expect(page.getByLabel('From wake date')).toHaveValue('2024-01-06');

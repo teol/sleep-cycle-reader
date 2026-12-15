@@ -14,10 +14,13 @@ export interface ComparisonSettings {
   b: SleepFilters;
 }
 
-/** Keep the dashboard scope, replacing rather than duplicating comparison parameters. */
+const scopeKeys = ['from', 'to', 'minQuality', 'search', 'conditions'];
+
+/** Keep only the dashboard scope: journal paging and sorting must not trigger a new comparison. */
 export function comparisonParams(query: string, settings: ComparisonSettings): string {
   const params = new URLSearchParams();
-  for (const [key, value] of new URLSearchParams(query)) params.set(key, value);
+  for (const [key, value] of new URLSearchParams(query))
+    if (scopeKeys.includes(key)) params.set(key, value);
   params.set('groupBy', settings.groupBy);
   params.set('metric', settings.metric);
   params.set('minNights', String(settings.minNights));

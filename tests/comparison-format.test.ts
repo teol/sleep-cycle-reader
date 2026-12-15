@@ -42,9 +42,6 @@ describe('comparison request parameters', () => {
       search: 'late & rainy',
       minQuality: '40',
       conditions: JSON.stringify({ cities: ['montréal'], ranges: { asleep: { min: 25200 } } }),
-      page: '4',
-      sort: 'asleep',
-      order: 'asc',
     });
     const params = new URLSearchParams(comparisonParams(global.toString(), settings));
     for (const [key, value] of global) expect(params.get(key)).toBe(value);
@@ -54,6 +51,17 @@ describe('comparison request parameters', () => {
     expect(params.get('metric')).toBe('quality');
     expect(params.get('minNights')).toBe('3');
     expect(comparisonQuerySchema.safeParse(Object.fromEntries(params)).success).toBe(true);
+  });
+
+  it('drops journal parameters so paging and sorting never change the request', () => {
+    const scope = 'from=2024-01-01&minQuality=40&search=late&conditions=%7B%7D';
+    const expected = comparisonParams(scope, settings);
+    for (const journal of ['sort=asleep&order=asc&page=1&pageSize=10', 'page=4&pageSize=50']) {
+      const serialized = comparisonParams(`${scope}&${journal}`, settings);
+      expect(serialized).toBe(expected);
+      const params = new URLSearchParams(serialized);
+      for (const key of ['sort', 'order', 'page', 'pageSize']) expect(params.has(key)).toBe(false);
+    }
   });
 
   it('replaces existing comparison keys instead of appending duplicate parameters', () => {
