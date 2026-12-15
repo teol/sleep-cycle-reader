@@ -49,12 +49,33 @@ function matchesTime(timestamp: string, from?: string, to?: string): boolean {
   return (!from || time >= from) && (!to || time <= to);
 }
 
+interface NormalizedConditions {
+  tags: string[];
+  city: string;
+  weather: string;
+}
+
+// Comparisons test every night against every group: normalize each row once. Rows are fresh
+// objects for every request, so entries are released with them and never go stale.
+const normalizedConditions = new WeakMap<SleepNight, NormalizedConditions>();
+
+function normalized(night: SleepNight): NormalizedConditions {
+  let conditions = normalizedConditions.get(night);
+  if (!conditions) {
+    conditions = {
+      tags: noteTags(night.notes),
+      city: normalizeCondition(night.city ?? ''),
+      weather: normalizeCondition(night.weather ?? ''),
+    };
+    normalizedConditions.set(night, conditions);
+  }
+  return conditions;
+}
+
 export function matchesFilters(night: SleepNight, filters: SleepFilters): boolean {
   if ((filters.from && night.date < filters.from) || (filters.to && night.date > filters.to))
     return false;
-  const tags = noteTags(night.notes);
-  const city = normalizeCondition(night.city ?? '');
-  const weather = normalizeCondition(night.weather ?? '');
+  const { tags, city, weather } = normalized(night);
   if (
     !matchesPresence(tags.length > 0, filters.notesPresence) ||
     !matchesPresence(!!city, filters.cityPresence) ||
