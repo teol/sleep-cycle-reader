@@ -3,8 +3,10 @@ import {
   clock,
   dateLabel,
   dateRange,
+  dayLabel,
   daysBefore,
   duration,
+  notesLabel,
   numberLabel,
   pressureLabel,
 } from '../src/lib/format.js';
@@ -14,6 +16,11 @@ describe('wall-clock display helpers', () => {
     expect(dateLabel('2024-01-08')).toBe('Jan 8');
     expect(dateLabel('2024-01-08', true)).toBe('Monday, January 8, 2024');
     expect(dateLabel('not-a-date')).toBe('not-a-date');
+  });
+  it('names the weekday in compact dates', () => {
+    expect(dayLabel('2024-01-08')).toBe('Mon, Jan 8, 2024');
+    expect(dayLabel('2024-01-08', false)).toBe('Mon, Jan 8');
+    expect(dayLabel('not-a-date')).toBe('not-a-date');
   });
   it('displays the year on both sides of a multi-year range', () => {
     expect(dateRange('2023-12-31', '2024-01-08')).toBe('Dec 31, 2023 – Jan 8, 2024');
@@ -42,6 +49,13 @@ describe('wall-clock display helpers', () => {
     expect(clock('2024-01-08T12:15:00')).toBe('12:15 PM');
     expect(clock('2024-01-08 23:45:00')).toBe('11:45 PM');
     expect(clock('missing')).toBe('missing');
+  });
+  it('separates note tags without touching times or links', () => {
+    expect(notesLabel('Caffeine:Late meal')).toBe('Caffeine, Late meal');
+    expect(notesLabel('Asleep at 10:30, see https://example.com')).toBe(
+      'Asleep at 10:30, see https://example.com',
+    );
+    expect(notesLabel('Mood: calm')).toBe('Mood: calm');
   });
   it('anchors relative presets to the latest export date, including leap days', () => {
     expect(daysBefore('2024-03-01', 1)).toBe('2024-02-29');

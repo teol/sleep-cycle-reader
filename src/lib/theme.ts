@@ -24,7 +24,9 @@ export function readThemePreference(storage: Pick<Storage, 'getItem'> | null): T
 }
 
 const preference = writable<ThemePreference>('system');
-export const themePreference = readonly(preference);
+const resolved = writable<ResolvedTheme>('light');
+/** The theme on screen. It follows the system until someone chooses light or dark. */
+export const activeTheme = readonly(resolved);
 
 function browserStorage(): Storage | null {
   try {
@@ -40,11 +42,12 @@ function systemPrefersDark(): boolean {
 
 function applyTheme(next: ThemePreference, prefersDark = systemPrefersDark()): void {
   const theme = resolveTheme(next, prefersDark);
+  resolved.set(theme);
   document.documentElement.dataset.theme = theme;
   document.documentElement.style.colorScheme = theme;
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   // Match --paper in app.css; the single metadata element lives in app.html.
-  if (meta) meta.content = theme === 'dark' ? '#19171e' : '#f8f7f3';
+  if (meta) meta.content = theme === 'dark' ? '#171a38' : '#f2f3fb';
 }
 
 /** Apply immediately, even if browser storage is unavailable. Call from client-side UI. */

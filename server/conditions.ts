@@ -135,10 +135,55 @@ function facetOptions(rows: SleepNight[], field: 'notes' | 'city' | 'weather'): 
   return [...options.values()].sort((a, b) => (a.value < b.value ? -1 : a.value > b.value ? 1 : 0));
 }
 
-export function filterOptions(rows: SleepNight[]): FilterOptions {
+type Facet = 'notes' | 'cities' | 'weather';
+const facets = {
+  notes: { field: 'notes', excluded: 'excludedNotes' },
+  cities: { field: 'city', excluded: 'excludedCities' },
+  weather: { field: 'weather', excluded: 'excludedWeather' },
+} as const;
+
+/** `all` provides stable labels and keeps selected values listed when no night is left for them. */
+export function filterOptions(
+  rows: SleepNight[],
+  draft: SleepFilters = {},
+  all: SleepNight[] = rows,
+): FilterOptions {
+  const without = (...rules: Array<keyof SleepFilters>) => {
+    const others = { ...draft };
+    for (const rule of rules) delete others[rule];
+    return rows.filter((night) => matchesFilters(night, others));
+  };
+  const choices = (nights: SleepNight[], field: 'notes' | 'city' | 'weather', used?: string[]) => {
+    const counts = new Map(facetOptions(nights, field).map(({ value, count }) => [value, count]));
+    const kept = new Set(used?.map(normalizeCondition));
+    return facetOptions(all, field)
+      .map((option) => ({ ...option, count: counts.get(option.value) ?? 0 }))
+      .filter((option) => option.count > 0 || kept.has(option.value));
+  };
+  const included = (key: Facet) =>
+    choices(
+      // Matching all tags narrows further with each tag, unlike a choice between alternatives.
+      key === 'notes' && draft.noteMode === 'all' ? without() : without(key),
+      facets[key].field,
+      draft[key],
+    );
+  const excluded = (key: Facet) =>
+    choices(without(facets[key].excluded), facets[key].field, draft[facets[key].excluded]);
+  const weekdays = weekdayLabels.map(() => 0);
+  for (const night of without('weekdays')) weekdays[weekday(night)]! += 1;
+  const snoring = { yes: 0, no: 0 };
+  for (const night of without('snoring')) snoring[night.didSnore ? 'yes' : 'no'] += 1;
   return {
-    notes: facetOptions(rows, 'notes'),
-    cities: facetOptions(rows, 'city'),
-    weather: facetOptions(rows, 'weather'),
+    notes: included('notes'),
+    cities: included('cities'),
+    weather: included('weather'),
+    excluded: {
+      notes: excluded('notes'),
+      cities: excluded('cities'),
+      weather: excluded('weather'),
+    },
+    weekdays,
+    snoring,
+    matching: without().length,
   };
 }

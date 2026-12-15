@@ -1,5 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import * as api from '#lib/api';
+  import { optionsParams } from '#lib/comparison-format';
   import {
     numericMetricKeys,
     numericMetrics,
@@ -13,13 +15,22 @@
   let {
     value,
     onchange,
-    options,
+    query,
+    standalone = false,
+    active,
+    refresh = 0,
     idPrefix,
     includeDates = false,
   }: {
     value: SleepFilters;
     onchange: (filters: SleepFilters) => void;
-    options: FilterOptions;
+    /** Serialized dashboard query: the scope in which choices are counted. */
+    query: string;
+    /** This editor owns the conditions of `query` instead of narrowing them further. */
+    standalone?: boolean;
+    /** Choices are only counted while the editor is on screen. */
+    active: boolean;
+    refresh?: number;
     idPrefix: string;
     includeDates?: boolean;
   } = $props();
@@ -33,6 +44,9 @@
   let errors = $state<string[]>([]);
   let notice = $state('');
   let nativeReset = $state(0);
+  let options = $state<FilterOptions | null>(null);
+  let optionsFailed = $state(false);
+  let retry = $state(0);
   let form: HTMLFormElement;
   const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   let activeMetrics = $derived(numericMetricKeys.filter((key) => ranges[key]));
@@ -68,6 +82,74 @@
     });
   });
 
+  /** The rules as currently edited, before validation. */
+  function candidate(): SleepFilters {
+    const rules: SleepFilters = JSON.parse(JSON.stringify(draft));
+    delete rules.ranges;
+    for (const key of activeMetrics) {
+      const range = ranges[key]!;
+      const scale = numericMetrics[key].scale;
+      const rule = {
+        ...(range.presence ? { presence: range.presence } : {}),
+        ...(range.presence !== 'missing' && range.min !== ''
+          ? { min: Number(range.min) * scale }
+          : {}),
+        ...(range.presence !== 'missing' && range.max !== ''
+          ? { max: Number(range.max) * scale }
+          : {}),
+      };
+      if (Object.keys(rule).length) (rules.ranges ??= {})[key] = rule;
+    }
+    if (!rules.notes?.length) delete rules.noteMode;
+    return rules;
+  }
+
+  // Counts follow the draft itself, so choices update before anything is applied. A half-typed or
+  // contradictory range keeps counting the last valid draft.
+  let validDraft = $derived(sleepFiltersSchema.safeParse(candidate()).data);
+  let countedDraft = $state.raw<SleepFilters>({});
+  $effect(() => {
+    if (validDraft) countedDraft = validDraft;
+  });
+  let countParams = $derived(optionsParams(query, countedDraft, standalone));
+  let countKey = $derived(JSON.stringify([countParams, refresh, retry]));
+  /** The request that produced `options`: anything else on screen is out of date. */
+  let optionsKey = $state('');
+  let counting = $derived(active && optionsKey !== countKey && !optionsFailed);
+  $effect(() => {
+    const params = countParams;
+    const key = countKey;
+    if (!active || untrack(() => optionsKey) === key) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const result = await api.options(params, controller.signal);
+        if (controller.signal.aborted) return;
+        options = result;
+        optionsKey = key;
+        optionsFailed = false;
+      } catch {
+        if (controller.signal.aborted) return;
+        // Choices from another selection would be wrong: only the selected ones stay, removable.
+        options = null;
+        optionsKey = '';
+        optionsFailed = true;
+      }
+    }, 80);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  });
+
+  // Opens for existing measurement rules, then belongs to the reader: refreshed counts must not
+  // close it again.
+  let measurementsOpen = $state(false);
+  let hasMetrics = $derived(activeMetrics.length > 0);
+  $effect(() => {
+    if (hasMetrics) measurementsOpen = true;
+  });
+
   function setField<K extends keyof SleepFilters>(key: K, value: SleepFilters[K] | '') {
     if (value === '' || value === undefined || (Array.isArray(value) && !value.length)) {
       delete draft[key];
@@ -85,9 +167,9 @@
     );
   }
 
-  function facetChoices(choices: FacetOption[], key: FacetKey, excluded: ExcludedKey) {
-    const result: { value: string; label: string; count: number | null }[] = [...choices];
-    for (const selected of [...(draft[key] ?? []), ...(draft[excluded] ?? [])]) {
+  function facetChoices(choices: FacetOption[] | undefined, key: FacetKey | ExcludedKey) {
+    const result: { value: string; label: string; count: number | null }[] = [...(choices ?? [])];
+    for (const selected of draft[key] ?? []) {
       if (!result.some((choice) => choice.value === selected)) {
         result.push({ value: selected, label: selected, count: null });
       }
@@ -132,24 +214,7 @@
       form.reportValidity();
       return;
     }
-    const candidate: SleepFilters = JSON.parse(JSON.stringify(draft));
-    delete candidate.ranges;
-    for (const key of activeMetrics) {
-      const range = ranges[key]!;
-      const scale = numericMetrics[key].scale;
-      const rule = {
-        ...(range.presence ? { presence: range.presence } : {}),
-        ...(range.presence !== 'missing' && range.min !== ''
-          ? { min: Number(range.min) * scale }
-          : {}),
-        ...(range.presence !== 'missing' && range.max !== ''
-          ? { max: Number(range.max) * scale }
-          : {}),
-      };
-      if (Object.keys(rule).length) (candidate.ranges ??= {})[key] = rule;
-    }
-    if (!candidate.notes?.length) delete candidate.noteMode;
-    const result = sleepFiltersSchema.safeParse(candidate);
+    const result = sleepFiltersSchema.safeParse(candidate());
     if (!result.success) {
       errors = result.error.issues.map((issue) => {
         const metric = issue.path[0] === 'ranges' ? (issue.path[1] as NumericMetric) : undefined;
@@ -175,19 +240,17 @@
   }
 </script>
 
-{#snippet facet(
-  key: FacetKey,
-  excluded: ExcludedKey,
-  presence: PresenceKey,
-  title: string,
-  choices: FacetOption[],
-)}
-  {@const available = facetChoices(choices, key, excluded)}
+{#snippet facet(key: FacetKey, excluded: ExcludedKey, presence: PresenceKey, title: string)}
   <details class="disclosure">
     <summary>
       {title}
       <span class="count"
-        >{draft[key]?.length ?? 0} selected · {draft[excluded]?.length ?? 0} excluded</span
+        >{[
+          draft[key]?.length ? `${draft[key].length} selected` : '',
+          draft[excluded]?.length ? `${draft[excluded].length} excluded` : '',
+        ]
+          .filter(Boolean)
+          .join(', ')}</span
       >
     </summary>
     <fieldset class="facet">
@@ -222,7 +285,7 @@
       </div>
       <fieldset class="choices" aria-describedby={`${idPrefix}-${key}-counts`}>
         <legend>Include {title.toLowerCase()}</legend>
-        {#each available as option, index (option.value)}
+        {#each facetChoices(options?.[key], key) as option, index (option.value)}
           <label
             class="chip"
             class:selected={draft[key]?.includes(option.value)}
@@ -241,12 +304,17 @@
               >{/if}
           </label>
         {:else}
-          <p class="hint">No recorded {title.toLowerCase()} available.</p>
+          <p class="hint">
+            {options
+              ? `No ${title.toLowerCase()} recorded on the nights left.`
+              : optionsFailed
+                ? 'Choices are unavailable.'
+                : 'Counting nights…'}
+          </p>
         {/each}
       </fieldset>
       <p id={`${idPrefix}-${key}-counts`} class="hint">
-        Counts describe available nights, not a preview of unapplied rules. No selection means no
-        restriction.
+        Counts follow your dates, search and other filters. Select nothing to keep them all.
       </p>
       <details class="advanced">
         <summary
@@ -255,7 +323,7 @@
         >
         <fieldset class="choices">
           <legend class="sr-only">Exclude {title.toLowerCase()}</legend>
-          {#each available as option, index (option.value)}
+          {#each facetChoices(options?.excluded[key], excluded) as option, index (option.value)}
             <label
               class="chip"
               class:selected={draft[excluded]?.includes(option.value)}
@@ -274,7 +342,13 @@
                 >{/if}
             </label>
           {:else}
-            <p class="hint">No recorded values to exclude.</p>
+            <p class="hint">
+              {options
+                ? `No ${title.toLowerCase()} recorded on the nights left.`
+                : optionsFailed
+                  ? 'Choices are unavailable.'
+                  : 'Counting nights…'}
+            </p>
           {/each}
         </fieldset>
         <p class="hint">
@@ -288,6 +362,8 @@
 
 <form
   class="filter-editor"
+  class:counting
+  aria-busy={counting}
   bind:this={form}
   onsubmit={apply}
   aria-label="Sleep conditions"
@@ -295,11 +371,11 @@
 >
   <div class="editor-intro">
     <span>{ruleCount} {ruleCount === 1 ? 'draft rule' : 'draft rules'}</span>
-    <span class="hint">Changes take effect only when applied. Rules intersect.</span>
+    <span class="hint">Nights must match every rule. Nothing changes until you apply.</span>
   </div>
   {#if includeDates}
     <fieldset class="date-fields">
-      <legend>Cohort wake dates</legend>
+      <legend>Wake dates</legend>
       <label for={`${idPrefix}-from`}
         >From (inclusive){#key nativeReset}<input
             id={`${idPrefix}-from`}
@@ -319,16 +395,21 @@
     </fieldset>
   {/if}
   <div class="context-grid">
-    {@render facet('notes', 'excludedNotes', 'notesPresence', 'Notes', options.notes)}
-    {@render facet('cities', 'excludedCities', 'cityPresence', 'Cities', options.cities)}
-    {@render facet('weather', 'excludedWeather', 'weatherPresence', 'Weather', options.weather)}
+    {@render facet('notes', 'excludedNotes', 'notesPresence', 'Notes')}
+    {@render facet('cities', 'excludedCities', 'cityPresence', 'Cities')}
+    {@render facet('weather', 'excludedWeather', 'weatherPresence', 'Weather')}
   </div>
   <details class="disclosure">
     <summary
-      >Schedule & snoring <span class="count"
-        >{draft.weekdays?.length ?? 0} weekdays · {draft.snoring
-          ? 'snoring rule'
-          : 'any snoring status'}</span
+      >Schedule and snoring <span class="count"
+        >{[
+          draft.weekdays?.length
+            ? `${draft.weekdays.length} ${draft.weekdays.length === 1 ? 'weekday' : 'weekdays'}`
+            : '',
+          draft.snoring ? 'snoring rule' : '',
+        ]
+          .filter(Boolean)
+          .join(', ')}</span
       ></summary
     >
     <div class="schedule">
@@ -347,6 +428,9 @@
               onchange={(event) => toggleWeekday(index, event.currentTarget.checked)}
             />
             <span>{day}</span>
+            {#if options}<span class="option-count" aria-label={`${options.weekdays[index]} nights`}
+                >{options.weekdays[index]?.toLocaleString('en-US')}</span
+              >{/if}
           </label>
         {/each}
       </fieldset>
@@ -358,8 +442,9 @@
           onchange={(event) =>
             setField('snoring', event.currentTarget.value as SleepFilters['snoring'])}
         >
-          <option value="">Any</option><option value="yes">Yes</option><option value="no">No</option
-          >
+          <option value="">Any</option>
+          <option value="yes">Yes{options ? ` (${options.snoring.yes})` : ''}</option>
+          <option value="no">No{options ? ` (${options.snoring.no})` : ''}</option>
         </select>
       </label>
       <div class="time-grid" aria-describedby={`${idPrefix}-time-help`}>
@@ -395,8 +480,14 @@
       </p>
     </div>
   </details>
-  <details class="disclosure" open={activeMetrics.length > 0}>
-    <summary>Measurements <span class="count">{activeMetrics.length} rules</span></summary>
+  <details class="disclosure" bind:open={measurementsOpen}>
+    <summary
+      >Measurements <span class="count"
+        >{activeMetrics.length
+          ? `${activeMetrics.length} ${activeMetrics.length === 1 ? 'rule' : 'rules'}`
+          : ''}</span
+      ></summary
+    >
     <div class="measurements">
       <p class="hint" id={`${idPrefix}-range-help`}>
         Bounds are inclusive, in the displayed units. A bounded range requires a recorded value;
@@ -480,122 +571,104 @@
     </div>
   {/if}
   <div class="actions">
-    <button class="apply" type="submit">Apply filters</button>
-    <button type="button" onclick={reset}>Reset filters</button>
-    <span role="status" class="hint">{notice}</span>
+    {#if optionsFailed}
+      <div class="count-error" role="alert">
+        <p>Choices and nights could not be counted.</p>
+        <button class="text-button" type="button" onclick={() => (retry += 1)}>Count again</button>
+      </div>
+    {/if}
+    <button class="btn-fill" type="submit">Apply filters</button>
+    <button class="btn-plain" type="button" onclick={reset}>Reset filters</button>
+    <span role="status" class="hint"
+      >{#if notice}{notice}{:else if options && validDraft}{options.matching.toLocaleString(
+          'en-US',
+        )}
+        {options.matching === 1 ? 'night matches' : 'nights match'}{/if}</span
+    >
   </div>
 </form>
 
 <style>
   .filter-editor {
     container-type: inline-size;
-    color: var(--ink);
-    font-size: 0.8125rem;
-  }
-  .filter-editor *,
-  .filter-editor *::before,
-  .filter-editor *::after {
-    box-sizing: border-box;
   }
   .editor-intro,
   .actions {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.65rem 1rem;
+    gap: 8px 12px;
   }
   .editor-intro {
-    justify-content: space-between;
-    margin-bottom: 0.85rem;
+    margin-bottom: 12px;
     font-weight: 600;
   }
   .hint,
   .count,
   .option-count {
-    color: var(--muted);
-    font-size: 0.75rem;
+    color: var(--ink-2);
+    font-size: 12px;
     font-weight: 400;
   }
-  .hint {
-    line-height: 1.6;
+  /* Counts of the previous selection stay in place for an instant, so the list does not jump. */
+  .counting :is(.option-count, .actions .hint) {
+    opacity: 0.45;
+  }
+  .count-error {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    flex-basis: 100%;
+    gap: 4px 12px;
+    color: var(--danger);
   }
   .count {
-    margin-left: 0.5rem;
+    margin-left: 6px;
   }
   fieldset {
     min-width: 0;
-    padding: 0;
-    margin: 0;
-    border: 0;
   }
   legend {
-    color: var(--ink);
+    margin-bottom: 6px;
     font-weight: 600;
-    padding: 0;
-    margin-bottom: 0.6rem;
   }
   label {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
-    color: var(--ink);
-    font-size: 0.75rem;
+    gap: 4px;
+    font-size: 12px;
   }
   input:not([type='checkbox']),
   select {
     width: 100%;
     min-width: 0;
-    min-height: 2.4rem;
-    padding: 0.45rem 0.65rem;
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    min-height: 30px;
+    padding: 0 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 7px;
     background: var(--surface);
     color: var(--ink);
     font: inherit;
+    font-size: 13px;
+  }
+  :is(input:not([type='checkbox']), select):hover:not(:disabled) {
+    border-color: var(--ink-3);
   }
   input:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
+    opacity: 0.45;
   }
   input[type='checkbox'] {
-    accent-color: var(--violet);
-    width: 1rem;
-    height: 1rem;
-    flex: none;
+    position: absolute;
+    inset: 0;
     margin: 0;
-  }
-  button {
-    min-height: 2.4rem;
-    padding: 0.45rem 0.85rem;
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
-    background: var(--surface);
-    color: var(--ink);
-    font: inherit;
-    font-weight: 600;
+    opacity: 0;
     cursor: pointer;
   }
-  button:hover {
-    background: var(--surface-hover);
-  }
-  :is(input, select, button, summary):focus-visible {
-    outline: 2px solid var(--violet);
-    outline-offset: 3px;
-  }
-  .apply {
-    color: var(--ink);
-    background: var(--accent-soft);
-    border-color: var(--violet);
-  }
   .disclosure {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 0.65rem;
-    margin-bottom: 0.65rem;
-    min-width: 0;
+    border-top: 1px solid var(--line);
   }
   summary {
-    padding: 0.8rem;
+    padding: 11px 0;
     font-weight: 600;
     cursor: pointer;
     overflow-wrap: anywhere;
@@ -603,14 +676,14 @@
   .facet,
   .schedule,
   .measurements {
-    padding: 0 0.8rem 0.8rem;
+    padding-bottom: 16px;
   }
   .facet-controls {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 0.6rem;
-    margin-bottom: 0.9rem;
+    gap: 8px 12px;
+    margin-bottom: 14px;
   }
   .facet-controls .hint {
     grid-column: 1 / -1;
@@ -618,116 +691,119 @@
   .choices {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.45rem;
-    max-height: 15rem;
+    gap: 6px;
+    max-height: 230px;
     overflow: auto;
-    padding: 0.2rem 0.2rem 0.6rem;
+    padding: 3px 3px 8px;
+    margin-left: -3px;
   }
   .choices legend {
     float: left;
     width: 100%;
-    margin-bottom: 0.5rem;
   }
   .chip {
+    position: relative;
     display: inline-flex;
     flex-direction: row;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.45rem 0.6rem;
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
-    background: var(--surface-alt);
-    cursor: pointer;
+    gap: 6px;
     max-width: 100%;
+    min-height: 28px;
+    padding: 3px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+    background: var(--surface);
+    font-size: 13px;
     overflow-wrap: anywhere;
   }
-  .chip.selected {
-    background: var(--accent-soft);
-    border-color: var(--violet);
+  .chip:hover {
+    border-color: var(--ink-3);
   }
-  .option-count {
-    font-variant-numeric: tabular-nums;
+  .chip.selected {
+    background: var(--fill);
+    border-color: var(--fill);
+    color: var(--on-fill);
+  }
+  .chip:has(:focus-visible) {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .chip.selected .option-count {
+    color: inherit;
   }
   .advanced {
-    margin-top: 0.75rem;
-    border-top: 1px solid var(--border);
+    margin-top: 6px;
   }
   .advanced summary {
-    padding-left: 0;
-    font-size: 0.75rem;
+    padding: 6px 0;
+    font-weight: 500;
   }
   .schedule {
     display: grid;
-    gap: 0.75rem;
+    gap: 14px;
   }
   .time-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
+    gap: 16px;
   }
   .time-window,
   .date-fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.65rem;
+    gap: 8px;
   }
   .date-fields {
-    margin-bottom: 1rem;
+    margin-bottom: 16px;
   }
   .measurement {
-    padding: 0.75rem;
-    margin: 0.85rem 0;
-    border: 1px solid var(--border);
-    border-radius: 0.6rem;
-    background: var(--surface-alt);
-  }
-  .measurement legend {
-    padding: 0 0.3rem;
-    margin: 0;
+    margin: 16px 0;
   }
   .range-row {
     display: grid;
     grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr)) auto;
     align-items: end;
-    gap: 0.65rem;
+    gap: 8px;
   }
   .remove {
-    font-size: 0.75rem;
-    font-weight: 400;
+    min-height: 30px;
+    padding: 0 4px;
+    text-align: left;
+    text-decoration: underline;
+    text-decoration-color: var(--line-strong);
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .remove:hover {
+    text-decoration-color: currentColor;
   }
   .add-measurement {
-    max-width: 25rem;
+    max-width: 360px;
+    margin-top: 12px;
   }
   .actions {
-    padding-top: 0.4rem;
+    position: sticky;
+    bottom: 0;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+    background: var(--editor-bg, var(--paper));
   }
   .validation {
-    border: 1px solid var(--violet);
-    background: var(--accent-soft);
-    padding: 0.8rem;
-    border-radius: 0.6rem;
-    margin-bottom: 0.65rem;
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: var(--danger-soft);
   }
   .validation ul {
-    margin: 0.5rem 0 0;
-    padding-left: 1.2rem;
-  }
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
+    margin-top: 4px;
+    padding-left: 1.2em;
+    list-style: disc;
   }
   @container (min-width: 800px) {
     .context-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0.65rem;
+      gap: 24px;
       align-items: start;
     }
   }
@@ -737,10 +813,6 @@
     }
     .time-grid {
       grid-template-columns: 1fr;
-    }
-    .count {
-      display: block;
-      margin: 0.25rem 0 0 1rem;
     }
   }
 </style>

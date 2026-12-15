@@ -34,15 +34,38 @@ test('imports nights and keeps them and the theme after a restart', async () => 
   });
   if (process.env.ELECTRON_APP_PATH)
     expect(await first.app.evaluate(({ app }) => app.isPackaged)).toBe(true);
-  await expect(first.page.getByRole('heading', { name: 'Let’s start with yours.' })).toBeVisible();
+  await expect(
+    first.page.getByRole('heading', { name: 'Drop your Sleep Cycle export here.' }),
+  ).toBeVisible();
   await first.page.getByLabel('Choose a Sleep Cycle CSV export').setInputFiles({
     name: 'synthetic.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from(browserCsv),
   });
-  await expect(first.page.locator('.results-status')).toContainText('35 nights in view');
-  await first.page.getByLabel('Color theme').selectOption('dark');
-  await expect(first.page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await expect(first.page.locator('.results-status')).toHaveText('35 nights');
+  // Choose the theme the system does not ask for, so following it cannot pass for a saved choice.
+  const systemTheme = await first.page.evaluate(() =>
+    matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light',
+  );
+  const chosen = systemTheme === 'dark' ? 'light' : 'dark';
+  const html = first.page.locator('html');
+  await expect(html).toHaveAttribute('data-theme', systemTheme);
+  await first.page
+    .getByRole('radio', { name: chosen === 'dark' ? 'Dark' : 'Light' })
+    .click({ force: true });
+  await expect(html).toHaveAttribute('data-theme', chosen);
+  expect(await first.page.evaluate(() => localStorage.getItem('sleep-cycle-reader:theme'))).toBe(
+    chosen,
+  );
+
+  // Native menu commands reach the sandboxed page.
+  await first.app.evaluate(({ Menu }) => {
+    Menu.getApplicationMenu()
+      ?.items.flatMap((item) => item.submenu?.items ?? [])
+      .find((item) => item.label === 'Journal')
+      ?.click();
+  });
+  await expect(first.page.getByRole('heading', { name: 'Sleep journal' })).toBeVisible();
 
   // Bypass the size check of the interface to reach the service's own limit.
   const oversized = await first.page.evaluate(async () => {
@@ -67,8 +90,57 @@ test('imports nights and keeps them and the theme after a restart', async () => 
   // A clean shutdown checkpoints and removes the write-ahead log.
   expect(existsSync(join(userData, 'sleep.sqlite-wal'))).toBe(false);
 
+  // With nights stored, the application opens on the first chart and never shows the import screen,
+  // not even while loading.
   const second = await launch();
-  await expect(second.page.locator('.results-status')).toContainText('35 nights in view');
-  await expect(second.page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await second.page.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.querySelector('.welcome')) document.documentElement.dataset.sawWelcome = 'yes';
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await second.page.reload();
+  await expect(second.page.locator('.results-status')).toHaveText('35 nights');
+  await expect(second.page.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(second.page.locator('.welcome')).toHaveCount(0);
+  await expect(second.page.locator('html')).not.toHaveAttribute('data-saw-welcome');
+  await expect(second.page.locator('html')).toHaveAttribute('data-theme', chosen);
   await second.app.close();
+});
+
+test('menu commands chosen with no window open reach the next window', async () => {
+  // Elsewhere, closing the last window quits the application.
+  test.skip(process.platform !== 'darwin');
+  const { app, page } = await launch();
+  await page.getByLabel('Choose a Sleep Cycle CSV export').setInputFiles({
+    name: 'synthetic.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(browserCsv),
+  });
+  await expect(page.locator('.results-status')).toHaveText('35 nights');
+
+  async function reopenWith(label: string) {
+    for (const window of app.windows()) await window.close();
+    const opened = app.waitForEvent('window');
+    await app.evaluate(({ Menu }, name) => {
+      Menu.getApplicationMenu()
+        ?.items.flatMap((item) => item.submenu?.items ?? [])
+        .find((item) => item.label === name)
+        ?.click();
+    }, label);
+    return opened;
+  }
+
+  const trends = await reopenWith('Trends');
+  await expect(trends.getByRole('link', { name: 'Trends', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  const search = await reopenWith('Search Nights');
+  await expect(search.getByLabel('Search sleep notes or city')).toBeFocused();
+  const importing = await reopenWith('Import Sleep Data…');
+  await importing.waitForEvent('filechooser');
+  await app.close();
 });

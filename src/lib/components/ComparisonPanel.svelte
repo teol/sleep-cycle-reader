@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import * as api from '#lib/api';
   import { comparisonQuerySchema } from '#lib/contracts';
   import {
@@ -7,7 +8,6 @@
     type ComparisonGroup,
     type ComparisonMetric,
     type ComparisonResponse,
-    type FilterOptions,
     type GroupKey,
     type MetricStats,
     type SleepFilters,
@@ -23,12 +23,13 @@
 
   let {
     query,
-    options,
     refresh = 0,
+    active,
   }: {
     query: string;
-    options: FilterOptions;
     refresh?: number;
+    /** The panel stays mounted to keep its drafts, but only asks for data while on screen. */
+    active: boolean;
   } = $props();
 
   const uid = $props.id();
@@ -38,9 +39,6 @@
     { value: 'weather', label: 'Weather' },
     { value: 'weekday', label: 'Wake weekday' },
   ];
-  let groupByDraft = $state<GroupKey>('note');
-  let metricDraft = $state<ComparisonMetric>('quality');
-  let minNightsDraft = $state<number | undefined>(1);
   let settings = $state({
     groupBy: 'note' as GroupKey,
     metric: 'quality' as ComparisonMetric,
@@ -48,8 +46,8 @@
   });
   let a = $state<SleepFilters>({});
   let b = $state<SleepFilters>({});
-  let aLabel = $state('All globally filtered nights');
-  let bLabel = $state('All globally filtered nights');
+  let aLabel = $state('All nights in view');
+  let bLabel = $state('All nights in view');
   let response = $state<ComparisonResponse | null>(null);
   let responseKey = $state('');
   let error = $state('');
@@ -59,6 +57,7 @@
   let direction = $state<'asc' | 'desc'>('desc');
   let cohortSection: HTMLElement;
   let cohortsOpen = $state(false);
+  let minimumError = $state('');
 
   let params = $derived(comparisonParams(query, { ...settings, a, b }));
   let requestKey = $derived(JSON.stringify([params, refresh, retry]));
@@ -67,6 +66,8 @@
   let currentError = $derived(errorKey === requestKey ? error : '');
   let loading = $derived(!current && !currentError);
   let groups = $derived(current ? sortComparisonGroups(current.groups, sort, direction) : []);
+  // Difference bars share one scale, centered on zero.
+  let widest = $derived(Math.max(1e-9, ...groups.map((group) => Math.abs(group.delta ?? 0))));
 
   async function load(params: string, key: string, controller: AbortController) {
     try {
@@ -85,6 +86,7 @@
   $effect(() => {
     const key = requestKey;
     const serialized = params;
+    if (!active || untrack(() => responseKey) === key) return;
     response = null;
     responseKey = '';
     error = '';
@@ -102,16 +104,17 @@
     return () => controller.abort();
   });
 
-  function applySettings(event: SubmitEvent) {
-    event.preventDefault();
-    if (
-      !minNightsDraft ||
-      !Number.isInteger(minNightsDraft) ||
-      minNightsDraft < 1 ||
-      minNightsDraft > 100000
-    )
+  function setMinimum(event: Event) {
+    const input = event.currentTarget as HTMLInputElement;
+    minimumError = '';
+    if (input.validity.valid) {
+      settings.minNights = input.valueAsNumber;
       return;
-    settings = { groupBy: groupByDraft, metric: metricDraft, minNights: minNightsDraft };
+    }
+    // The field must never show a number other than the one the results use.
+    const kept = settings.minNights.toLocaleString('en-US');
+    minimumError = `Enter a whole number from 1 to 100,000. Still using ${kept}.`;
+    input.value = String(settings.minNights);
   }
 
   function compareGroup(group: ComparisonGroup) {
@@ -126,17 +129,14 @@
   function clearCohorts() {
     a = {};
     b = {};
-    aLabel = 'All globally filtered nights';
-    bLabel = 'All globally filtered nights';
+    aLabel = 'All nights in view';
+    bLabel = 'All nights in view';
   }
 </script>
 
 {#snippet statsCard(name: string, label: string, stats: MetricStats, metric: ComparisonMetric)}
   <article class="cohort-card" aria-label={`Cohort ${name}: ${label}`}>
-    <div class="card-heading">
-      <span class="cohort-letter">{name}</span>
-      <h4>{label}</h4>
-    </div>
+    <h3><span class="letter">{name}</span>{label}</h3>
     <dl>
       <div>
         <dt>Nights</dt>
@@ -148,124 +148,111 @@
       </div>
       <div>
         <dt>Mean</dt>
-        <dd>{comparisonValue(metric, stats.mean)}</dd>
+        <dd class="display">{comparisonValue(metric, stats.mean)}</dd>
       </div>
       <div>
         <dt>Median</dt>
-        <dd>{comparisonValue(metric, stats.median)}</dd>
+        <dd class="display">{comparisonValue(metric, stats.median)}</dd>
       </div>
     </dl>
     {#if stats.count === 0}
-      <p class="sample-note">No nights match this cohort within the global filters.</p>
+      <p class="hint">No night in view matches this group.</p>
     {:else if stats.measuredCount === 0}
-      <p class="sample-note">This outcome was not recorded for any matching night.</p>
+      <p class="hint">This outcome was not recorded on any of these nights.</p>
     {:else if stats.measuredCount < 5}
-      <p class="sample-note">
-        <span class="badge">Low sample</span> Fewer than 5 measured nights; interpret cautiously.
+      <p class="hint">
+        <span class="low-sample">Low sample</span> Fewer than 5 measured nights: read with caution.
       </p>
     {/if}
   </article>
 {/snippet}
 
-<section id="compare" class="comparison-panel" aria-labelledby={`${uid}-title`}>
-  <header class="panel-heading">
+<section class="comparison-panel" aria-labelledby={`${uid}-title`}>
+  <header>
     <div>
-      <span class="eyebrow">PATTERNS, IN PERSPECTIVE</span>
-      <h2 id={`${uid}-title`}>Compare conditions</h2>
+      <h1 id={`${uid}-title`} class="view-title">Compare conditions</h1>
+      <p class="hint">
+        How nights with a condition differ from the other nights in view. A difference is not a
+        cause.
+      </p>
     </div>
-    <p>Look at differences between nights, not proof of what caused them.</p>
+    <div class="settings">
+      <label for={`${uid}-metric`}
+        >Outcome
+        <select id={`${uid}-metric`} class="control" bind:value={settings.metric}>
+          {#each comparisonMetrics as metric}<option value={metric}
+              >{numericMetrics[metric].label}</option
+            >{/each}
+        </select>
+      </label>
+      <label for={`${uid}-group`}
+        >Group by
+        <select id={`${uid}-group`} class="control" bind:value={settings.groupBy}>
+          {#each groupChoices as choice}<option value={choice.value}>{choice.label}</option>{/each}
+        </select>
+      </label>
+      <label for={`${uid}-minimum`}
+        >Minimum nights per group
+        <input
+          id={`${uid}-minimum`}
+          class="control"
+          type="number"
+          min="1"
+          max="100000"
+          step="1"
+          required
+          value={settings.minNights}
+          onchange={setMinimum}
+        />
+        {#if minimumError}<span class="field-error" role="alert">{minimumError}</span>{/if}
+      </label>
+      <label for={`${uid}-sort`}
+        >Rank by
+        <select id={`${uid}-sort`} class="control" bind:value={sort}>
+          <option value="mean">Mean</option><option value="median">Median</option><option
+            value="delta">Difference</option
+          ><option value="count">Nights</option><option value="measuredCount"
+            >Measured nights</option
+          >
+        </select>
+      </label>
+      <label for={`${uid}-direction`}
+        >Order
+        <select id={`${uid}-direction`} class="control" bind:value={direction}
+          ><option value="desc">Highest first</option><option value="asc">Lowest first</option
+          ></select
+        >
+      </label>
+    </div>
   </header>
-  <form class="comparison-controls" onsubmit={applySettings}>
-    <label for={`${uid}-group`}
-      >Group by
-      <select id={`${uid}-group`} bind:value={groupByDraft}>
-        {#each groupChoices as choice}<option value={choice.value}>{choice.label}</option>{/each}
-      </select>
-    </label>
-    <label for={`${uid}-metric`}
-      >Outcome
-      <select id={`${uid}-metric`} bind:value={metricDraft}>
-        {#each comparisonMetrics as metric}<option value={metric}
-            >{numericMetrics[metric].label}</option
-          >{/each}
-      </select>
-    </label>
-    <label for={`${uid}-minimum`}
-      >Minimum nights per group
-      <input
-        id={`${uid}-minimum`}
-        type="number"
-        min="1"
-        max="100000"
-        step="1"
-        required
-        bind:value={minNightsDraft}
-        aria-describedby={`${uid}-minimum-help`}
-      />
-    </label>
-    <button type="submit" class="primary">Update comparison</button>
-  </form>
-  <p id={`${uid}-minimum-help`} class="hint">
-    Minimum nights limits the ranking only, not A/B cohorts. Measured counts exclude missing
-    outcomes.
-  </p>
-  <p class="scope-note">
-    All groups and both cohorts intersect the current global dashboard filters, including dates and
-    search. Cohort filters never widen that scope.
-  </p>
 
   <div class="results" aria-busy={loading}>
     {#if loading}
-      <div class="panel-state" role="status">
-        <span class="pulse" aria-hidden="true"></span>Loading comparisons… Previous results are
-        hidden while filters or data change.
-      </div>
+      <p class="state" role="status">Comparing nights…</p>
     {:else if currentError}
-      <div class="panel-state" role="alert">
+      <div class="state" role="alert">
         <p>{currentError}</p>
-        <p class="hint">No previous results are shown for these filters.</p>
-        <button type="button" onclick={() => (retry += 1)}>Try again</button>
+        <button class="btn-plain" type="button" onclick={() => (retry += 1)}>Try again</button>
       </div>
     {:else if current}
       <div class="results-heading">
-        <h3>
+        <h2>
           {numericMetrics[current.metric].label} by {groupChoices
             .find((choice) => choice.value === current.groupBy)
             ?.label.toLowerCase()}
-        </h3>
+        </h2>
         <span class="hint"
-          >{current.overall.count.toLocaleString('en-US')} nights in scope · {current.overall.measuredCount.toLocaleString(
+          >{current.overall.measuredCount.toLocaleString('en-US')} measured of {current.overall.count.toLocaleString(
             'en-US',
-          )} measured</span
+          )}
+          {current.overall.count === 1 ? 'night' : 'nights'} in view</span
         >
       </div>
-      <div class="ranking-controls">
-        <label for={`${uid}-sort`}
-          >Rank groups by
-          <select id={`${uid}-sort`} bind:value={sort}>
-            <option value="mean">Mean outcome</option><option value="median">Median outcome</option
-            ><option value="delta">Difference from complement</option><option value="count"
-              >Night count</option
-            ><option value="measuredCount">Measured count</option>
-          </select>
-        </label>
-        <label for={`${uid}-direction`}
-          >Order
-          <select id={`${uid}-direction`} bind:value={direction}
-            ><option value="desc">Highest first</option><option value="asc">Lowest first</option
-            ></select
-          >
-        </label>
-      </div>
       {#if current.overall.count === 0}
-        <p class="empty-state">
-          No nights match the global filters. Broaden the global filters to compare conditions;
-          cohort rules cannot add nights outside that scope.
-        </p>
+        <p class="state">No night matches the current filters. Widen them to compare conditions.</p>
       {:else if groups.length === 0}
-        <p class="empty-state">
-          No groups meet the minimum of {settings.minNights} nights. Try a lower minimum or a different
-          grouping.
+        <p class="state">
+          No group has {settings.minNights} nights or more. Lower the minimum, or group by something else.
         </p>
       {:else}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (The overflow region needs keyboard focus for horizontal scrolling.) -->
@@ -273,15 +260,17 @@
           <table>
             <caption class="sr-only"
               >Condition groups ranked by {sort}, {direction === 'desc' ? 'highest' : 'lowest'} first.
-              Differences use each group's complement, not the overall mean.</caption
+              Differences use each group's other nights, not the overall mean.</caption
             >
             <thead
               ><tr
-                ><th scope="col">Condition</th><th scope="col">Nights</th><th scope="col"
-                  >Measured</th
-                ><th scope="col">Mean</th><th scope="col">Median</th><th scope="col"
-                  >Complement mean</th
-                ><th scope="col">Difference</th><th scope="col">Actions</th></tr
+                ><th scope="col">Condition</th><th scope="col" class="number">Nights</th><th
+                  scope="col"
+                  class="number">Measured</th
+                ><th scope="col" class="number">Mean</th><th scope="col" class="number">Median</th
+                ><th scope="col" class="number">Other nights</th><th scope="col" class="difference"
+                  >Difference</th
+                ><th scope="col"><span class="sr-only">Actions</span></th></tr
               ></thead
             >
             <tbody>
@@ -290,32 +279,40 @@
                   <th scope="row"
                     ><span class="group-label">{group.label}</span>
                     {#if group.lowSample || group.measuredCount < 5 || group.baseline.measuredCount < 5}<span
-                        class="badge">Low sample</span
+                        class="low-sample">Low sample</span
                       >{/if}
-                    {#if group.measuredCount === 0}<span class="missing-label"
-                        >Outcome not recorded</span
+                    {#if group.measuredCount === 0}<span class="hint">Outcome not recorded</span
                       >{/if}
                   </th>
-                  <td>{group.count.toLocaleString('en-US')}</td><td
+                  <td class="number">{group.count.toLocaleString('en-US')}</td><td class="number"
                     >{group.measuredCount.toLocaleString('en-US')}</td
                   >
-                  <td>{comparisonValue(current.metric, group.mean)}</td><td
-                    >{comparisonValue(current.metric, group.median)}</td
+                  <td class="number strong">{comparisonValue(current.metric, group.mean)}</td><td
+                    class="number">{comparisonValue(current.metric, group.median)}</td
                   >
                   <td
-                    >{comparisonValue(current.metric, group.baseline.mean)}<small
-                      >{group.baseline.measuredCount.toLocaleString('en-US')} measured / {group.baseline.count.toLocaleString(
-                        'en-US',
-                      )} nights</small
-                    ></td
+                    class="number"
+                    title={`${group.baseline.measuredCount.toLocaleString('en-US')} measured of ${group.baseline.count.toLocaleString('en-US')} nights`}
+                    >{comparisonValue(current.metric, group.baseline.mean)}</td
                   >
-                  <td class="delta">{comparisonDelta(current.metric, group.delta)}</td>
-                  <td
-                    ><div class="row-actions">
-                      <button type="button" onclick={() => compareGroup(group)}
-                        >Compare {group.label}</button
+                  <td class="difference"
+                    ><div>
+                      <span class="axis" aria-hidden="true"
+                        >{#if group.delta}<i
+                            class:below={group.delta < 0}
+                            style:width={`${(Math.abs(group.delta) / widest) * 50}%`}
+                          ></i>{/if}</span
                       >
+                      <span class="amount">{comparisonDelta(current.metric, group.delta)}</span>
                     </div></td
+                  >
+                  <td class="action"
+                    ><button
+                      class="btn-plain"
+                      type="button"
+                      aria-label={`Compare ${group.label}`}
+                      onclick={() => compareGroup(group)}>Compare</button
+                    ></td
                   >
                 </tr>
               {/each}
@@ -323,22 +320,6 @@
           </table>
         </div>
       {/if}
-      <div class="reading-notes">
-        <p>
-          <strong>Baseline = complement.</strong> Each difference is the group mean minus the mean of
-          globally filtered nights outside that group—not the overall mean, which includes the group itself.
-          A missing complement has no calculable difference.
-        </p>
-        <p>
-          Note groups can overlap because a night may carry several tags. Missing-data groups are
-          retained when returned by the API. Low sample means fewer than 5 measured nights in the
-          group or its complement.
-        </p>
-        <p>
-          Arrows indicate a higher or lower number, not better or worse health. “pp” means
-          percentage points; duration differences are in minutes.
-        </p>
-      </div>
     {/if}
   </div>
 
@@ -349,75 +330,69 @@
     aria-labelledby={`${uid}-cohorts`}
   >
     <div class="results-heading">
-      <div>
-        <h3 id={`${uid}-cohorts`}>Your A/B comparison</h3>
-        <p class="hint">Pick “Compare” above, or define two independent cohorts.</p>
-      </div>
-      <button class="quiet" type="button" onclick={clearCohorts}>Reset both cohorts</button>
+      <h2 id={`${uid}-cohorts`}>A against B</h2>
+      <span class="hint">Pick Compare in the table, or define both groups yourself.</span>
+      <button class="text-button reset" type="button" onclick={clearCohorts}>Reset A and B</button>
     </div>
     {#if current}
-      <p class="outcome-label">Outcome: {numericMetrics[current.metric].label}</p>
       <div class="cohort-cards">
         {@render statsCard('A', aLabel, current.cohorts.a, current.metric)}
         {@render statsCard('B', bLabel, current.cohorts.b, current.metric)}
+        <div class="cohort-difference">
+          <span>Mean A minus mean B</span>
+          <strong class="display">{comparisonDelta(current.metric, current.cohorts.delta)}</strong>
+          {#if current.cohorts.a.measuredCount === 0 || current.cohorts.b.measuredCount === 0}
+            <p class="hint">Both groups need recorded outcomes to calculate a difference.</p>
+          {/if}
+          {#if current.cohorts.overlap > 0}
+            <p class="overlap-note" role="status">
+              {current.cohorts.overlap.toLocaleString('en-US')}
+              {current.cohorts.overlap === 1 ? 'night is' : 'nights are'} in both A and B, so the groups
+              are not independent.
+            </p>
+          {:else}
+            <p class="hint">No night is in both groups.</p>
+          {/if}
+        </div>
       </div>
-      <div class="cohort-difference">
-        <span>Mean A − mean B</span><strong
-          >{comparisonDelta(current.metric, current.cohorts.delta)}</strong
-        >
-      </div>
-      {#if current.cohorts.a.measuredCount === 0 || current.cohorts.b.measuredCount === 0}
-        <p class="sample-note">
-          Both cohorts need recorded outcomes before a difference can be calculated.
-        </p>
-      {/if}
-      {#if current.cohorts.overlap > 0}
-        <p class="overlap-note" role="status">
-          <strong>{current.cohorts.overlap.toLocaleString('en-US')} nights overlap.</strong> The same
-          nights appear in A and B, so these are not independent groups. Initially both cohorts include
-          all globally filtered nights.
-        </p>
-      {:else}
-        <p class="hint">
-          Overlap: 0 nights. Disjoint cohorts still do not establish cause and effect.
-        </p>
-      {/if}
     {:else}
       <p class="hint">
-        {loading
-          ? 'Cohort results are updating.'
-          : 'Cohort results are unavailable until the comparison request succeeds.'}
+        {loading ? 'Updating A and B.' : 'A and B are unavailable until the comparison loads.'}
       </p>
     {/if}
     <details class="cohort-editors" bind:open={cohortsOpen}>
-      <summary>Define independent A/B cohorts</summary>
-      <p class="hint editor-help">
-        Each editor applies separately. Dates and all other cohort rules intersect global filters.
-        Empty rules mean all nights in the global scope; they do not imply an opposite cohort.
+      <summary>Define A and B</summary>
+      <p class="hint">
+        Each side applies separately, within the filters already set for the whole window. A side
+        without rules contains every night in view.
       </p>
       <div class="editor-grid">
         <div class="cohort-editor">
-          <h4>Cohort A</h4>
+          <h3><span class="letter">A</span>Nights in A</h3>
           <FilterEditor
             value={a}
             onchange={(filters) => {
               a = filters;
-              aLabel = 'Custom cohort A';
+              aLabel = 'Custom nights';
             }}
-            {options}
+            {query}
+            {refresh}
+            active={active && cohortsOpen}
             idPrefix={`${uid}-a`}
             includeDates
           />
         </div>
         <div class="cohort-editor">
-          <h4>Cohort B</h4>
+          <h3><span class="letter">B</span>Nights in B</h3>
           <FilterEditor
             value={b}
             onchange={(filters) => {
               b = filters;
-              bLabel = 'Custom cohort B';
+              bLabel = 'Custom nights';
             }}
-            {options}
+            {query}
+            {refresh}
+            active={active && cohortsOpen}
             idPrefix={`${uid}-b`}
             includeDates
           />
@@ -425,421 +400,324 @@
       </div>
     </details>
   </section>
-  <footer class="caution">
-    <strong>Observational, not medical advice.</strong> Associations may reflect confounding factors such
-    as schedule, location, or co-occurring tags. A missing tag does not prove a condition was absent.
-    These summaries do not test statistical significance and cannot establish causation.
-  </footer>
+
+  <details class="reading">
+    <summary>How to read these numbers</summary>
+    <ul>
+      <li>
+        Each difference is the group mean minus the mean of the <strong>other nights</strong> in view,
+        not the overall mean, which would include the group itself.
+      </li>
+      <li>
+        A night with several note tags counts in each of them. A missing tag does not prove that the
+        condition was absent.
+      </li>
+      <li>
+        Nights without a recorded outcome are left out of means and medians. Low sample means fewer
+        than 5 measured nights on either side. The minimum applies to the table only, not to A and
+        B.
+      </li>
+      <li>
+        Arrows show a higher or lower number, not better or worse health. “pp” means percentage
+        points. Duration differences are in minutes.
+      </li>
+      <li>
+        Schedule, location or other tags can explain a difference. Nothing here tests statistical
+        significance or establishes a cause, and none of it is medical advice.
+      </li>
+    </ul>
+  </details>
 </section>
 
 <style>
   .comparison-panel {
-    color: var(--ink);
-    background: var(--paper);
-    border: 1px solid var(--border);
-    border-radius: 1rem;
-    padding: 1.5rem;
-    scroll-margin-top: 1.5rem;
-    margin-top: 1.5rem;
-    min-width: 0;
+    padding: 14px var(--gutter) 36px;
+    container-type: inline-size;
   }
-  .comparison-panel *,
-  .comparison-panel *::before,
-  .comparison-panel *::after {
-    box-sizing: border-box;
-  }
-  .panel-heading {
+  header {
     display: flex;
+    align-items: flex-end;
     justify-content: space-between;
-    align-items: end;
-    gap: 1rem;
-    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+    gap: 14px 32px;
   }
-  .eyebrow {
-    color: var(--muted);
-    font-size: 0.625rem;
-    font-weight: 700;
-    letter-spacing: 0.15em;
+  header > div:first-child {
+    max-width: 27em;
+  }
+  .settings {
+    display: flex;
+    align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  label {
+    display: grid;
+    gap: 3px;
+    color: var(--ink-2);
+    font-size: 12px;
+  }
+  .control {
+    width: 100%;
+    font-size: 13px;
+  }
+  .hint {
+    color: var(--ink-2);
+  }
+  .field-error {
+    max-width: 15em;
+    color: var(--danger);
   }
   h2 {
-    margin: 0.4rem 0 0;
-    font-size: clamp(1.4rem, 3vw, 1.8rem);
-    font-weight: 550;
-    letter-spacing: -0.04em;
+    font-size: 15px;
+    font-weight: 650;
   }
   h3 {
-    margin: 0;
-    font-size: 1rem;
-    font-weight: 600;
-  }
-  h4 {
-    margin: 0;
-    font-size: 0.875rem;
+    display: flex;
+    align-items: center;
+    gap: 9px;
     font-weight: 600;
     overflow-wrap: anywhere;
   }
-  p {
-    line-height: 1.65;
-  }
-  .panel-heading p {
-    max-width: 23rem;
-    margin: 0;
-    color: var(--muted);
-    font-size: 0.8125rem;
-  }
-  label {
-    display: flex;
-    flex-direction: column;
-    gap: 0.4rem;
-    color: var(--muted);
-    font-size: 0.75rem;
-  }
-  select,
-  input {
-    width: 100%;
-    min-width: 0;
-    min-height: 2.5rem;
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
-    padding: 0.5rem 0.65rem;
-    color: var(--ink);
-    background: var(--surface);
-    font: inherit;
-  }
-  button {
-    min-height: 2.5rem;
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
-    padding: 0.5rem 0.8rem;
-    color: var(--ink);
-    background: var(--surface);
-    font: inherit;
-    font-size: 0.75rem;
-    font-weight: 600;
-    cursor: pointer;
-  }
-  button:hover {
-    background: var(--surface-hover);
-  }
-  :is(input, select, button, summary, .table-scroll):focus-visible {
-    outline: 2px solid var(--violet);
-    outline-offset: 3px;
-  }
-  .primary {
-    background: var(--accent-soft);
-    border-color: var(--violet);
-  }
-  .quiet {
-    background: var(--surface-alt);
-    font-weight: 400;
-  }
-  .comparison-controls {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) minmax(0, 1fr) auto;
-    gap: 0.8rem;
-    align-items: end;
-  }
-  .hint {
-    color: var(--muted);
-    font-size: 0.75rem;
-    line-height: 1.65;
-  }
-  .scope-note {
-    color: var(--muted);
-    padding: 0.8rem 1rem;
-    background: var(--surface-alt);
-    border-radius: 0.6rem;
-    font-size: 0.75rem;
-  }
   .results-heading {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
+    align-items: baseline;
     flex-wrap: wrap;
-    gap: 0.6rem;
-    margin: 1.25rem 0;
+    gap: 4px 14px;
+    margin: 26px 0 10px;
   }
-  .results-heading p {
-    margin: 0.35rem 0 0;
-  }
-  .ranking-controls {
-    display: flex;
-    justify-content: flex-end;
-    flex-wrap: wrap;
-    gap: 0.75rem;
-    margin-bottom: 1rem;
+  .state {
+    display: grid;
+    justify-items: start;
+    gap: 10px;
+    padding: 20px 0;
+    color: var(--ink-2);
   }
   .table-scroll {
-    max-width: 100%;
-    overflow: auto;
-    border: 1px solid var(--border);
-    border-radius: 0.65rem;
+    overflow-x: auto;
   }
   table {
     width: 100%;
     border-collapse: collapse;
     text-align: left;
-    font-size: 0.75rem;
+    white-space: nowrap;
   }
   th,
   td {
-    padding: 0.85rem;
-    border-bottom: 1px solid var(--border);
-    vertical-align: top;
-    font-variant-numeric: tabular-nums;
+    height: 40px;
+    padding: 0 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  :is(th, td):first-child {
+    padding-left: 0;
+  }
+  :is(th, td):last-child {
+    padding-right: 0;
   }
   thead th {
-    background: var(--surface-alt);
-    color: var(--muted);
-    font-weight: 500;
-    white-space: nowrap;
+    height: 32px;
+    border-bottom-color: var(--line-strong);
+    color: var(--ink-2);
+    font-weight: 550;
   }
   tbody th {
-    min-width: 11rem;
-    max-width: 20rem;
+    min-width: 150px;
     font-weight: 600;
+    white-space: normal;
     overflow-wrap: anywhere;
-  }
-  tbody td {
-    white-space: nowrap;
-  }
-  tbody tr:last-child :is(th, td) {
-    border-bottom: 0;
-  }
-  tbody tr:hover {
-    background: var(--surface-hover);
   }
   .group-label {
-    display: block;
-    margin-bottom: 0.35rem;
+    margin-right: 6px;
   }
-  .badge {
-    display: inline-block;
-    color: var(--ink);
-    background: var(--accent-soft);
-    border: 1px solid var(--border);
-    padding: 0.2rem 0.4rem;
-    border-radius: 0.3rem;
-    font-size: 0.625rem;
-    font-weight: 500;
+  .number {
+    text-align: right;
   }
-  .missing-label,
-  td small {
-    display: block;
-    color: var(--muted);
-    font-size: 0.625rem;
-    margin-top: 0.4rem;
-    font-weight: 400;
+  .strong {
+    font-weight: 650;
   }
-  .delta {
-    color: var(--ink);
+  .difference {
+    width: 34%;
+    min-width: 240px;
+    padding-left: 28px;
   }
-  .row-actions {
+  .difference div {
     display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: 0.4rem;
+    align-items: center;
+    gap: 14px;
   }
-  .row-actions button {
-    white-space: normal;
-    min-width: 9rem;
-    max-width: 18rem;
-    overflow-wrap: anywhere;
-    text-align: left;
+  .axis {
+    position: relative;
+    flex: 1;
+    height: 20px;
   }
-  .reading-notes {
-    color: var(--muted);
-    font-size: 0.75rem;
-    margin-top: 1rem;
+  .axis::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 0;
+    bottom: 0;
+    width: 1px;
+    background: var(--line-strong);
   }
-  .reading-notes p {
-    margin: 0.5rem 0;
+  .axis i {
+    position: absolute;
+    left: 50%;
+    top: 5px;
+    height: 10px;
+    border-radius: 0 4px 4px 0;
+    background: var(--q-mid);
   }
-  .reading-notes strong {
-    color: var(--ink);
-    font-weight: 500;
+  .axis i.below {
+    left: auto;
+    right: 50%;
+    border-radius: 4px 0 0 4px;
+  }
+  .amount {
+    min-width: 92px;
+    text-align: right;
+  }
+  .action {
+    text-align: right;
+  }
+  .low-sample {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 4px;
+    background: var(--sunken);
+    color: var(--ink-2);
+    font-size: 11.5px;
+    font-weight: 550;
   }
   .cohorts {
-    margin-top: 1.5rem;
-    padding-top: 0.25rem;
-    border-top: 1px solid var(--border);
+    margin-top: 34px;
+    border-top: 1px solid var(--line);
+    outline: none;
   }
-  .outcome-label {
-    color: var(--muted);
-    font-size: 0.75rem;
+  .cohorts .results-heading {
+    margin-top: 18px;
+  }
+  .reset {
+    margin-left: auto;
   }
   .cohort-cards {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.8rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0 32px;
   }
-  .cohort-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 0.75rem;
-    padding: 1rem;
+  .cohort-card,
+  .cohort-difference {
+    padding: 8px 0;
   }
-  .card-heading {
-    display: flex;
-    align-items: center;
-    gap: 0.6rem;
+  .cohort-difference {
+    padding-left: 32px;
+    border-left: 1px solid var(--line);
+    color: var(--ink-2);
   }
-  .cohort-letter {
+  .cohort-difference strong {
+    display: block;
+    margin: 4px 0 12px;
+    color: var(--ink);
+    font-size: 32px;
+  }
+  .letter {
     display: grid;
     place-items: center;
     flex: none;
-    width: 1.8rem;
-    height: 1.8rem;
-    border-radius: 0.5rem;
-    background: var(--accent-soft);
-    color: var(--ink);
-    font-size: 0.75rem;
-    font-weight: 700;
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: var(--fill);
+    color: var(--on-fill);
+    font-size: 12px;
   }
   dl {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
-    margin: 1.2rem 0 0;
+    gap: 10px 20px;
+    margin: 12px 0;
   }
   dt {
-    color: var(--muted);
-    font-size: 0.6875rem;
+    color: var(--ink-2);
   }
   dd {
-    margin: 0.3rem 0 0;
-    color: var(--ink);
-    font-size: 1.125rem;
-    font-variant-numeric: tabular-nums;
-  }
-  .cohort-difference {
-    display: flex;
-    justify-content: space-between;
-    gap: 1rem;
-    padding: 1rem;
-    margin-top: 0.75rem;
-    border-radius: 0.6rem;
-    background: var(--surface-alt);
-    font-size: 0.8125rem;
-  }
-  .sample-note,
-  .overlap-note {
-    color: var(--muted);
-    font-size: 0.75rem;
-  }
-  .overlap-note {
-    border-left: 3px solid var(--violet);
-    background: var(--accent-soft);
-    color: var(--ink);
-    padding: 0.75rem 1rem;
-    border-radius: 0.3rem;
-  }
-  .cohort-editors {
-    margin-top: 1rem;
-    border: 1px solid var(--border);
-    border-radius: 0.65rem;
-    background: var(--surface);
-  }
-  summary {
-    padding: 1rem;
-    cursor: pointer;
-    font-size: 0.8125rem;
     font-weight: 600;
   }
-  .editor-help {
-    padding: 0 1rem;
-    margin-top: 0;
+  dd.display {
+    font-size: 21px;
+    font-weight: 430;
+  }
+  .cohort-editors,
+  .reading {
+    margin-top: 18px;
+    padding-top: 12px;
+    border-top: 1px solid var(--line);
+  }
+  summary {
+    font-weight: 600;
+    cursor: pointer;
+  }
+  details > .hint {
+    max-width: 44em;
+    margin: 6px 0 16px;
   }
   .editor-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
-    padding: 0 1rem 1rem;
+    gap: 28px 40px;
   }
-  .cohort-editor {
-    min-width: 0;
+  .cohort-editor h3 {
+    margin-bottom: 12px;
   }
-  .cohort-editor h4 {
-    margin: 0 0 1rem;
+  .reading ul {
+    display: grid;
+    gap: 6px;
+    max-width: 46em;
+    margin-top: 10px;
+    padding-left: 1.2em;
+    list-style: disc;
+    color: var(--ink-2);
   }
-  .panel-state,
-  .empty-state {
-    color: var(--muted);
-    background: var(--surface-alt);
-    padding: 1.5rem;
-    border-radius: 0.65rem;
-    font-size: 0.8125rem;
-    line-height: 1.65;
-  }
-  .pulse {
-    display: inline-block;
-    width: 0.5rem;
-    height: 0.5rem;
-    border-radius: 50%;
-    margin-right: 0.4rem;
-    background: var(--violet);
-  }
-  .caution {
-    color: var(--muted);
-    font-size: 0.75rem;
-    line-height: 1.7;
-    margin-top: 1.5rem;
-    border-top: 1px solid var(--border);
-    padding-top: 1rem;
-  }
-  .caution strong {
+  .reading strong {
     color: var(--ink);
-    font-weight: 500;
+    font-weight: 600;
   }
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
-  }
-  @media (max-width: 1100px) {
-    .editor-grid {
-      grid-template-columns: 1fr;
+  @container (max-width: 900px) {
+    th,
+    td {
+      padding: 0 7px;
     }
-    .cohort-editor + .cohort-editor {
-      border-top: 1px solid var(--border);
-      padding-top: 1rem;
+    tbody th {
+      min-width: 120px;
+    }
+    .difference {
+      min-width: 190px;
+      padding-left: 14px;
     }
   }
-  @media (max-width: 760px) {
-    .comparison-panel {
-      padding: 1rem;
-    }
-    .panel-heading {
-      display: block;
-    }
-    .panel-heading p {
-      margin-top: 0.75rem;
-    }
-    .comparison-controls {
+  @container (max-width: 820px) {
+    .cohort-cards {
       grid-template-columns: repeat(2, minmax(0, 1fr));
     }
-  }
-  @media (max-width: 480px) {
-    .comparison-controls,
-    .cohort-cards {
-      grid-template-columns: 1fr;
-    }
-    .ranking-controls {
-      justify-content: stretch;
-    }
-    .ranking-controls label {
-      flex: 1;
-      min-width: 7rem;
-    }
     .cohort-difference {
-      flex-direction: column;
-      gap: 0.4rem;
+      grid-column: 1 / -1;
+      margin-top: 8px;
+      padding: 14px 0 0;
+      border-left: 0;
+      border-top: 1px solid var(--line);
+    }
+    .editor-grid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+  @container (max-width: 460px) {
+    .cohort-cards {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+    }
+    .settings {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      width: 100%;
+      align-items: end;
     }
   }
 </style>

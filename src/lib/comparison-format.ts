@@ -29,6 +29,15 @@ export function comparisonParams(query: string, settings: ComparisonSettings): s
   return params.toString();
 }
 
+/** `standalone` drafts replace the applied conditions; cohort drafts narrow them further. */
+export function optionsParams(query: string, draft: SleepFilters, standalone: boolean): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of new URLSearchParams(query))
+    if (scopeKeys.includes(key) && !(standalone && key === 'conditions')) params.set(key, value);
+  params.set('draft', JSON.stringify(draft));
+  return params.toString();
+}
+
 const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 const percentageMetrics = new Set<ComparisonMetric>(['quality', 'regularity', 'efficiency']);
 

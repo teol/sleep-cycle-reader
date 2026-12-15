@@ -52,14 +52,20 @@ substrings, including literal `%`, `_`, and backslash.
 
 `GET /api/dashboard` accepts `conditions`, a JSON-serialized `SleepFilters` object
 from `src/lib/filters.ts`. Every condition is ANDed with the legacy date, quality
-and search filters. The dashboard's `options` always describes the entire imported
-dataset, independently of filters or pagination. Facet counts count nights, not tag
-occurrences. Tags split on colons (the Sleep Cycle export separator), semicolons,
+and search filters. Counts of choices count nights, not tag occurrences. Tags split on colons (the Sleep Cycle export separator), semicolons,
 commas, pipes and newlines. Exact tag/city/weather matching uses NFKC, trimmed and
 collapsed whitespace, and lowercase; displayed labels retain source casing and raw
 notes are never rewritten. Excluding a tag means no matching _recorded_ tag, not
 evidence that the underlying condition was absent. Presence filters distinguish
 missing from recorded data explicitly.
+
+`GET /api/options` accepts the same global query plus `draft`, the `SleepFilters` being
+edited. It returns the notes, cities, weather, weekdays and snoring choices left by the
+query and by the other rules of the draft, with their night counts, and the number of
+nights `matching` the whole draft. Each list ignores the values it already
+includes, except tags that must all match, but not its exclusions. `excluded` holds the same
+lists for exclusions: the nights each one removes, whatever else is excluded from that list.
+Values used by the draft stay listed even with no night left.
 
 Numeric ranges use stored units (seconds for durations, Pa for pressure), inclusive
 bounds, and optional `recorded`/`missing` presence. Per-night efficiency is

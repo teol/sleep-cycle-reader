@@ -3,6 +3,7 @@ import {
   comparisonDelta,
   comparisonParams,
   comparisonValue,
+  optionsParams,
   sortComparisonGroups,
   type ComparisonSettings,
 } from '../src/lib/comparison-format.js';
@@ -16,6 +17,23 @@ const settings: ComparisonSettings = {
   a: { notes: ['coffee & tea'], noteMode: 'all' },
   b: { excludedNotes: ['coffee & tea'] },
 };
+
+describe('option count parameters', () => {
+  const query =
+    'from=2024-01-01&search=tea&page=3&sort=quality&conditions=%7B%22cities%22%3A%5B%5D%7D';
+  const draft = { snoring: 'yes' } as const;
+  it('replaces applied conditions for the main editor and narrows them for a cohort', () => {
+    const main = new URLSearchParams(optionsParams(query, draft, true));
+    expect(Object.fromEntries(main)).toEqual({
+      from: '2024-01-01',
+      search: 'tea',
+      draft: '{"snoring":"yes"}',
+    });
+    const cohort = new URLSearchParams(optionsParams(query, draft, false));
+    expect(cohort.get('conditions')).toBe('{"cities":[]}');
+    expect(cohort.has('page')).toBe(false);
+  });
+});
 
 function group(label: string, values: Partial<ComparisonGroup> = {}): ComparisonGroup {
   return {

@@ -1049,6 +1049,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@fontsource-variable/anybody@npm:^5.3.1":
+  version: 5.3.1
+  resolution: "@fontsource-variable/anybody@npm:5.3.1"
+  checksum: 10c0/1eefeb0e636a09aa4b51542b8f4b7291eb97d01d7cda41646660a2495c98bb2c01595f0c0adf34d3669439d96851dc71b0d715d916655f0fca491857236a193a
+  languageName: node
+  linkType: hard
+
+"@fontsource-variable/mona-sans@npm:^5.3.1":
+  version: 5.3.1
+  resolution: "@fontsource-variable/mona-sans@npm:5.3.1"
+  checksum: 10c0/4f492264c11eeb31f28a00863b6f0e474b8eae83a08c2067e72ea88719efacf5acd20eab89064bc4ffa2c23a7fc56bd12c9d7d4f6e8162f90ba3914c4fc09c8c
+  languageName: node
+  linkType: hard
+
 "@isaacs/fs-minipass@npm:^4.0.0":
   version: 4.0.1
   resolution: "@isaacs/fs-minipass@npm:4.0.1"
@@ -5574,6 +5588,8 @@ __metadata:
     "@electron/asar": "npm:^3.4.1"
     "@fastify/multipart": "npm:^10.1.10"
     "@fastify/static": "npm:^10.1.7"
+    "@fontsource-variable/anybody": "npm:^5.3.1"
+    "@fontsource-variable/mona-sans": "npm:^5.3.1"
     "@opentelemetry/api": "npm:^1.9.0"
     "@playwright/test": "npm:^1.66.0"
     "@sveltejs/adapter-static": "npm:^4.0.1"

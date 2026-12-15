@@ -111,13 +111,27 @@ unreleased migrations never touch the installed application's database. Both can
 
 ## Explore and compare
 
-Use **Color theme** in the top bar to choose Light, Dark, or System. System follows your operating
-system, including changes while the dashboard is open. An explicit preference is saved in browser
+- **Overview** draws every night as one bar on the clock, from bedtime to wake time, over a sky that
+  follows the hours. Bar color shows sleep quality. Rare sessions outside the hours of most nights,
+  such as naps, are cut at the edge of the chart and counted below it.
+- **Journal** lists nights with sorting and paging.
+- **Trends** plots time asleep and quality on the same dates, and averages by wake day. Histories
+  longer than 45 nights also get a 14-day average.
+- **Compare** ranks recorded conditions and compares two groups of nights.
+
+Choose a night anywhere to open its details beside the view; the left and right arrow keys move to the
+previous or next night, and Escape closes the panel. Date, quality, search and advanced filters apply
+to all views. Import with the button, or by dropping the CSV file in the window. In the desktop
+application, the menu bar also offers import (`Ctrl`/`Cmd`+`O`), search (`F`) and the views (`1` to
+`4`).
+
+Use the **Color theme** buttons in the top bar to choose Light or Dark. Until you do, the theme follows
+your operating system, including changes while the application is open. An explicit preference is saved in browser
 storage; no preference or health data is sent to a remote service.
 
 ### Advanced filters
 
-Expand **Advanced filters** to combine recorded note tags (any or all), exclusions, cities, weather,
+Open **Filters** to combine recorded note tags (any or all), exclusions, cities, weather,
 recording status, wake weekdays, snoring detection, and bedtime/wake-time windows. Time windows can
 cross midnight. Add inclusive measurement bounds for sleep duration, quality, regularity, snoring,
 steps, temperature, pressure, noise, light, breathing, movements, alertness, and the other available
@@ -125,7 +139,9 @@ numeric measurements. The form displays hours/minutes/hPa but stores the origina
 
 Draft changes take effect only after **Apply filters**. Numeric bounds require a recorded value;
 missing values never count as zero. Each rule intersects the main date, quality, and text filters.
-Facet counts describe the complete imported dataset, so options do not disappear as you narrow it.
+Choices and their counts follow every other filter, including rules you have not applied yet: with the
+last 30 days selected, only the cities of those nights are listed. A list ignores its own
+selected values, so alternatives stay available. Counts under **Exclude** are the nights each exclusion removes.
 
 Sleep Cycle note strings are split on `:` (and common separators `;`, `,`, `|`, or newlines).
 Surrounding whitespace and case are normalized, and a repeated tag counts once per night. Original
@@ -133,13 +149,13 @@ notes are never rewritten. A colon inside a free-text note will therefore also c
 
 ### Compare conditions
 
-Open **Compare conditions** in the navigation. Group nights by note, city, weather, or wake weekday;
+Open **Compare** in the navigation. Group nights by note, city, weather, or wake weekday;
 choose an outcome and minimum group size; rank by mean, median, difference, or sample size. Each
 group is compared with its **complement**: other nights within the same global filter scope, not an
 overall mean that includes the group itself. Note groups may overlap with each other.
 
 Choose **Compare [condition]** for a ready-made with/without-recorded-condition comparison, or
-expand **Define independent A/B cohorts** to combine separate conditions and date ranges for A and B.
+expand **Define A and B** to combine separate conditions and date ranges for A and B.
 Both cohorts intersect the global filters; to compare two periods, leave the global date range wide
 enough for both. Shared nights are explicitly counted as overlap. Empty cohort rules mean all nights
 in the global scope, not an automatic opposite cohort.

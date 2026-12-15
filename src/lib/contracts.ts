@@ -1,10 +1,5 @@
 import { z } from 'zod';
-import {
-  comparisonMetrics,
-  groupKeys,
-  serializedFiltersSchema,
-  type FilterOptions,
-} from './filters.js';
+import { comparisonMetrics, groupKeys, serializedFiltersSchema } from './filters.js';
 
 export const sortKeys = ['date', 'quality', 'asleep', 'inBed', 'regularity', 'snoring'] as const;
 export const dashboardQuerySchema = z
@@ -32,6 +27,11 @@ export const comparisonQuerySchema = dashboardQuerySchema.safeExtend({
   b: serializedFiltersSchema(),
 });
 export type ComparisonQuery = z.infer<typeof comparisonQuerySchema>;
+/** Counts for a filter editor: the rules being edited are `draft`, the rest is fixed scope. */
+export const optionsQuerySchema = dashboardQuerySchema.safeExtend({
+  draft: serializedFiltersSchema(),
+});
+export type OptionsQuery = z.infer<typeof optionsQuerySchema>;
 export type SortKey = (typeof sortKeys)[number];
 
 export interface SleepNight {
@@ -80,6 +80,8 @@ export interface Summary {
 export interface TrendPoint {
   id: string;
   date: string;
+  bedtime: string;
+  wakeTime: string;
   quality: number;
   asleep: number;
   inBed: number;
@@ -96,7 +98,6 @@ export interface WeekdayPoint {
 }
 export interface DashboardResponse {
   summary: Summary;
-  options: FilterOptions;
   nights: SleepNight[];
   trend: TrendPoint[];
   weekdays: WeekdayPoint[];
