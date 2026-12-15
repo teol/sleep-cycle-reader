@@ -41,7 +41,7 @@ the current page. Dates and weekdays use the wake date, weeks start Monday (day 
 nullable averages ignore missing values, and efficiency is total asleep / total in
 bed. The sleep goal is 28,800 seconds. The dataset range is always global. Pages
 clamp to the last available page (empty results are page 1 of 1); all sorts use ID as
-a deterministic tie-breaker. Search matches literal, case-insensitive notes/city
+a deterministic tie-breaker, and missing values come last in both directions. Search matches literal, case-insensitive notes/city
 substrings, including literal `%`, `_`, and backslash.
 
 `GET /api/dashboard` accepts `conditions`, a JSON-serialized `SleepFilters` object

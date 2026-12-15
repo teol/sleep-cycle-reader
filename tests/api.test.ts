@@ -181,11 +181,13 @@ describe('dashboard API', () => {
         const expected = [...result.nights].sort((a, b) => {
           const left = a[property];
           const right = b[property];
-          const comparison =
-            left === right ? 0 : left === null ? -1 : right === null ? 1 : left! < right! ? -1 : 1;
+          // Missing values stay last in both directions.
+          if (left !== right && (left === null || right === null)) return left === null ? 1 : -1;
+          const comparison = left === right ? 0 : left! < right! ? -1 : 1;
           return (order === 'asc' ? comparison : -comparison) || a.id.localeCompare(b.id);
         });
         expect(result.nights.map((night) => night.id)).toEqual(expected.map((night) => night.id));
+        if (sort === 'regularity') expect(result.nights.at(-1)!.regularity).toBeNull();
       }
     },
   );

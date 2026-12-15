@@ -22,8 +22,16 @@ export function readNights(db: SleepDatabase): SleepNight[] {
   return db.select().from(nights).orderBy(asc(nights.wakeTime), asc(nights.id)).all();
 }
 
-function compare(a: string | number | null, b: string | number | null): number {
-  return a === b ? 0 : a === null ? -1 : b === null ? 1 : a < b ? -1 : 1;
+/** Missing values always follow recorded ones, regardless of direction. */
+function compare(
+  a: string | number | null,
+  b: string | number | null,
+  order: 'asc' | 'desc' = 'asc',
+): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  return a < b === (order === 'asc') ? -1 : 1;
 }
 
 export function dashboard(db: SleepDatabase, query: DashboardQuery): DashboardResponse {
@@ -47,7 +55,7 @@ export function dashboard(db: SleepDatabase, query: DashboardQuery): DashboardRe
   const page = Math.min(query.page, pages);
   const field = sortFields[query.sort];
   const sorted = [...filtered].sort(
-    (a, b) => (query.order === 'asc' ? 1 : -1) * compare(a[field], b[field]) || compare(a.id, b.id),
+    (a, b) => compare(a[field], b[field], query.order) || compare(a.id, b.id),
   );
   const trend = filtered.map(({ id, date, quality, asleep, inBed, regularity, snoring }) => ({
     id,
