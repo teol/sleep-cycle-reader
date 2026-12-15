@@ -25,12 +25,10 @@
     query,
     options,
     refresh = 0,
-    onexplore,
   }: {
     query: string;
     options: FilterOptions;
     refresh?: number;
-    onexplore?: (filter: SleepFilters) => void;
   } = $props();
 
   const uid = $props.id();
@@ -317,12 +315,6 @@
                       <button type="button" onclick={() => compareGroup(group)}
                         >Compare {group.label}</button
                       >
-                      {#if onexplore}<button
-                          type="button"
-                          class="quiet"
-                          onclick={() => onexplore?.(JSON.parse(JSON.stringify(group.filter)))}
-                          >Explore {group.label}</button
-                        >{/if}
                     </div></td
                   >
                 </tr>
