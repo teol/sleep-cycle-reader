@@ -1,14 +1,20 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createApp } from './app.js';
-import { configurationError, environmentSchema, resolveStartupCsvPath } from './config.js';
+import {
+  configurationError,
+  environmentSchema,
+  projectRoot,
+  resolveStartupCsvPath,
+} from './config.js';
 
 async function main() {
   const parsed = environmentSchema.safeParse(process.env);
   if (!parsed.success) throw configurationError(parsed.error);
   const config = parsed.data;
   const csvPath = resolveStartupCsvPath(config.SLEEP_CSV_PATH);
-  const staticDir = existsSync(resolve('build/index.html')) ? resolve('build') : undefined;
+  const buildDir = resolve(projectRoot, 'build');
+  const staticDir = existsSync(resolve(buildDir, 'index.html')) ? buildDir : undefined;
   const app = await createApp({
     databasePath: config.DATABASE_PATH,
     csvPath,

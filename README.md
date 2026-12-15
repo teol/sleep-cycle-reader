@@ -56,7 +56,8 @@ PORT=3210 DATABASE_PATH=./data/sleep.sqlite SLEEP_CSV_PATH='' yarn dev
 | `DATABASE_PATH`  | `data/sleep.sqlite`          | Local SQLite database path.                                  |
 | `SLEEP_CSV_PATH` | `My complete sleep data.csv` | CSV to import at startup; an empty value disables this step. |
 
-Run commands from the repository root so relative paths resolve consistently. The development
+Default paths are relative to the project directory; relative paths you set yourself follow the
+working directory, so run commands from the repository root. The development
 frontend targets API port `3210`; keep that default unless you also update its proxy configuration.
 To choose a different startup export, quote paths containing spaces:
 

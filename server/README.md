@@ -1,14 +1,16 @@
 # Local backend
 
-Run all commands from the **repository root**. Runtime migrations are loaded from
-`process.cwd()/drizzle`, including when running `node dist/index.js`. Keep the
-committed `drizzle/` directory alongside the deployment and its writable data directory.
+Run `yarn` commands from the **repository root**. Migrations (`drizzle/`), the static
+frontend (`build/`) and the default database and CSV paths are resolved from the project
+directory containing `server/` or `dist/`, so `node /path/to/dist/index.js` works from any
+working directory. Keep the committed `drizzle/` directory next to `dist/` in a deployment.
+Explicit relative `DATABASE_PATH` and `SLEEP_CSV_PATH` values follow the working directory.
 Generate schema changes with `yarn db:generate`; startup applies committed migrations
 using Drizzle's better-sqlite3 migrator. SQLite uses WAL and is closed with Fastify.
 
 `createApp({ databasePath, csvPath?, staticDir?, logger?, appPort? })` in `server/app.ts`
 returns a ready Fastify instance for `inject()`. It does not import anything unless
-`csvPath` is explicitly provided. `databasePath` defaults to `data/sleep.sqlite`;
+`csvPath` is explicitly provided. `databasePath` defaults to the project's `data/sleep.sqlite`;
 `:memory:` is useful for tests. Call `app.close()` to release the database.
 
 The executable reads `PORT` (default `3210`), `DATABASE_PATH`, and `SLEEP_CSV_PATH`.

@@ -1,6 +1,7 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp, type AppOptions } from '../server/app.js';
 import { environmentSchema, resolveStartupCsvPath } from '../server/config.js';
@@ -444,9 +445,21 @@ describe('uploads, browser protections, config and lifecycle', () => {
       expect(environmentSchema.safeParse(env).success).toBe(false);
     expect(environmentSchema.parse({})).toMatchObject({
       PORT: 3210,
-      DATABASE_PATH: 'data/sleep.sqlite',
+      DATABASE_PATH: fileURLToPath(new URL('../data/sleep.sqlite', import.meta.url)),
     });
     expect(environmentSchema.parse({ HOST: '::1', PORT: '4321' }).PORT).toBe(4321);
+  });
+
+  it('finds migrations and default paths regardless of the working directory', async () => {
+    const root = directory();
+    const previous = process.cwd();
+    cleanup.push(() => process.chdir(previous));
+    process.chdir(root);
+    const instance = await app();
+    expect((await dashboard(instance)).summary.count).toBe(0);
+    // Explicit relative paths still follow the working directory.
+    await app({ databasePath: 'explicit.sqlite' });
+    expect(existsSync(join(root, 'explicit.sqlite'))).toBe(true);
   });
 
   it('preserves unset, empty, and explicit startup CSV environment values', () => {
