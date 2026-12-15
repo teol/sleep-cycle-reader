@@ -47,6 +47,21 @@ test('import, explore, filter, sort and inspect nights on a local production bui
     );
   }
 
+  // An oversized file is refused before it is sent.
+  let uploads = 0;
+  const countUploads = (entry: { url(): string }) => {
+    if (entry.url().endsWith('/api/import')) uploads += 1;
+  };
+  page.on('request', countUploads);
+  await upload.setInputFiles({
+    name: 'oversized.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.alloc(16 * 1024 * 1024 + 1, 120),
+  });
+  await expect(page.getByText('Upload exceeds the 16 MiB limit.')).toBeVisible();
+  expect(uploads).toBe(0);
+  page.off('request', countUploads);
+
   // Duplicate uploads must not grow the dataset.
   await upload.setInputFiles({
     name: 'synthetic.csv',

@@ -1,3 +1,5 @@
+import { Readable } from 'node:stream';
+import type { ReadableStream } from 'node:stream/web';
 import type { FastifyInstance, InjectOptions } from 'fastify';
 
 export const APP_SCHEME = 'app';
@@ -33,12 +35,16 @@ export function createProtocolHandler(service: Pick<FastifyInstance, 'inject'>) 
     headers.host = 'localhost';
 
     const { pathname, search } = new URL(request.url);
-    const response = await service.inject({
-      method: request.method as InjectOptions['method'],
-      url: `${pathname}${search}`,
-      headers,
-      ...(request.body ? { payload: Buffer.from(await request.arrayBuffer()) } : {}),
-    });
+    // Streamed to avoid a second in-memory copy. The interface refuses oversized files beforehand.
+    const payload = request.body ? Readable.fromWeb(request.body as ReadableStream) : undefined;
+    const response = await service
+      .inject({
+        method: request.method as InjectOptions['method'],
+        url: `${pathname}${search}`,
+        headers,
+        ...(payload ? { payload } : {}),
+      })
+      .finally(() => payload?.destroy());
 
     const responseHeaders = new Headers();
     for (const [name, value] of Object.entries(response.headers)) {

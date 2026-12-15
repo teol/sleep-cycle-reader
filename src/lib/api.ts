@@ -1,5 +1,6 @@
 import type { DashboardResponse, ImportResult, SleepNight } from './contracts';
 import type { ComparisonResponse } from './filters';
+import { MAX_CSV_BYTES } from './limits';
 
 const API_BASE = '/api';
 
@@ -32,6 +33,7 @@ export async function night(id: string, signal: AbortSignal): Promise<SleepNight
 }
 
 async function importFile(file: File, signal: AbortSignal): Promise<ImportResult> {
+  if (file.size > MAX_CSV_BYTES) throw new Error('Upload exceeds the 16 MiB limit.');
   const form = new FormData();
   form.append('file', file);
   return responseBody<ImportResult>(

@@ -44,6 +44,19 @@ test('imports nights and keeps them and the theme after a restart', async () => 
   await first.page.getByLabel('Color theme').selectOption('dark');
   await expect(first.page.locator('html')).toHaveAttribute('data-theme', 'dark');
 
+  // Bypass the size check of the interface to reach the service's own limit.
+  const oversized = await first.page.evaluate(async () => {
+    const form = new FormData();
+    form.append('file', new File([new Uint8Array(40 * 1024 * 1024)], 'synthetic.csv'));
+    const response = await fetch('/api/import', {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'sleep-cycle-reader' },
+      body: form,
+    });
+    return response.status;
+  });
+  expect(oversized).toBe(413);
+
   expect(await first.page.evaluate(() => 'require' in window || 'process' in window)).toBe(false);
   expect(await first.page.evaluate(() => window.open('https://example.com/'))).toBeNull();
   expect(errors).toEqual([]);

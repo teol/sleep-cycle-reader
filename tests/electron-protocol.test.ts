@@ -1,9 +1,11 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import Fastify from 'fastify';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { APP_ORIGIN, createProtocolHandler, isAppUrl } from '../electron/protocol.js';
 import { createApp } from '../server/app.js';
+import { MAX_CSV_BYTES } from '../src/lib/limits.js';
 import { csv, multipartBody } from './fixtures/synthetic.js';
 
 const cleanup: Array<() => void | Promise<void>> = [];
@@ -65,6 +67,49 @@ describe('desktop protocol', () => {
     const handle = await handler();
     expect((await handle(new Request(`${APP_ORIGIN}/api/unknown`))).status).toBe(404);
     expect((await handle(importRequest({ 'x-requested-with': 'other' }))).status).toBe(403);
+  });
+
+  it('streams uploads and releases what the service leaves unread', async () => {
+    let chunks = 0;
+    let cancelled = false;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        chunks += 1;
+        if (chunks > 200) controller.close();
+        else controller.enqueue(new Uint8Array(64 * 1024));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    });
+    const service = Fastify();
+    cleanup.push(() => service.close());
+    // Answers from the headers alone, like a service refusing a request early.
+    service.addHook('onRequest', async (_request, reply) => reply.code(413).send({}));
+    const response = await createProtocolHandler(service)(
+      new Request(`${APP_ORIGIN}/api/import`, {
+        method: 'POST',
+        body,
+        duplex: 'half',
+      } as RequestInit),
+    );
+    expect(response.status).toBe(413);
+    expect(chunks).toBeLessThan(20);
+    await vi.waitFor(() => expect(cancelled).toBe(true));
+  });
+
+  it('refuses an oversized upload', async () => {
+    const { payload, headers } = multipartBody([{ content: Buffer.alloc(MAX_CSV_BYTES + 1, 120) }]);
+    const response = await (
+      await handler()
+    )(
+      new Request(`${APP_ORIGIN}/api/import`, {
+        method: 'POST',
+        headers,
+        body: new Uint8Array(payload),
+      }),
+    );
+    expect(response.status).toBe(413);
   });
 
   it('rejects foreign origins and hosts', async () => {
