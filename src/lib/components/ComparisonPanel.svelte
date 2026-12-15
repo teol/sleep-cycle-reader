@@ -7,7 +7,6 @@
     type ComparisonGroup,
     type ComparisonMetric,
     type ComparisonResponse,
-    type FilterOptions,
     type GroupKey,
     type MetricStats,
     type SleepFilters,
@@ -23,11 +22,9 @@
 
   let {
     query,
-    options,
     refresh = 0,
   }: {
     query: string;
-    options: FilterOptions;
     refresh?: number;
   } = $props();
 
@@ -363,7 +360,9 @@
               a = filters;
               aLabel = 'Custom nights';
             }}
-            {options}
+            {query}
+            {refresh}
+            active={cohortsOpen}
             idPrefix={`${uid}-a`}
             includeDates
           />
@@ -376,7 +375,9 @@
               b = filters;
               bLabel = 'Custom nights';
             }}
-            {options}
+            {query}
+            {refresh}
+            active={cohortsOpen}
             idPrefix={`${uid}-b`}
             includeDates
           />

@@ -125,8 +125,8 @@ to all views. Import with the button, or by dropping the CSV file in the window.
 application, the menu bar also offers import (`Ctrl`/`Cmd`+`O`), search (`F`) and the views (`1` to
 `4`).
 
-Use the **Color theme** buttons in the top bar to choose Light, Dark, or System. System follows your
-operating system, including changes while the dashboard is open. An explicit preference is saved in browser
+Use the **Color theme** buttons in the top bar to choose Light or Dark. Until you do, the theme follows
+your operating system, including changes while the application is open. An explicit preference is saved in browser
 storage; no preference or health data is sent to a remote service.
 
 ### Advanced filters
@@ -139,7 +139,9 @@ numeric measurements. The form displays hours/minutes/hPa but stores the origina
 
 Draft changes take effect only after **Apply filters**. Numeric bounds require a recorded value;
 missing values never count as zero. Each rule intersects the main date, quality, and text filters.
-Facet counts describe the complete imported dataset, so options do not disappear as you narrow it.
+Choices and their counts follow every other filter, including rules you have not applied yet: with the
+last 30 days selected, only the cities of those nights are listed. A list ignores its own rules, so
+alternatives to a selected value stay available.
 
 Sleep Cycle note strings are split on `:` (and common separators `;`, `,`, `|`, or newlines).
 Surrounding whitespace and case are normalized, and a repeated tag counts once per night. Original

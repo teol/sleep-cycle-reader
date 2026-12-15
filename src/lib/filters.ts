@@ -99,10 +99,19 @@ export interface FacetOption {
   label: string;
   count: number;
 }
+/**
+ * Choices left by the other filters. Each list ignores its own rules, so a count is the number of
+ * nights that choosing this value would show, and alternatives to a selection stay available.
+ */
 export interface FilterOptions {
   notes: FacetOption[];
   cities: FacetOption[];
   weather: FacetOption[];
+  /** Monday first, always seven entries. */
+  weekdays: number[];
+  snoring: { yes: number; no: number };
+  /** Nights matching every rule. */
+  matching: number;
 }
 
 /** Sleep Cycle joins recorded note tags with colons; also accept common export separators. */

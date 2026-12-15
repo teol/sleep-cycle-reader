@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Summary, TrendPoint } from '#lib/contracts';
-  import { clock, dateLabel, duration, numberLabel } from '#lib/format';
+  import { clock, dateLabel, dayLabel, duration, numberLabel } from '#lib/format';
   import {
     clockLabel,
     nightSpan,
@@ -264,7 +264,7 @@
       style:left={`${x(tip.time) + (tipOnLeft ? -14 : 14)}px`}
       style:top={`${Math.min(shape.y + 12, bottom - 96)}px`}
     >
-      <strong>{dateLabel(tip.date)}, {tip.date.slice(0, 4)}</strong>
+      <strong>{dayLabel(tip.date)}</strong>
       <span>{clock(tip.bedtime)} to {clock(tip.wakeTime)}</span>
       <span>{duration(tip.asleep)} asleep, {tip.quality}% quality</span>
     </div>

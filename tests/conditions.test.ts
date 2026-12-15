@@ -4,6 +4,7 @@ import type { DashboardResponse } from '../src/lib/contracts.js';
 import {
   numericMetricKeys,
   type ComparisonResponse,
+  type FilterOptions,
   type NumericMetric,
   type SleepFilters,
 } from '../src/lib/filters.js';
@@ -139,6 +140,15 @@ async function dashboard(
   expect(response.statusCode, response.body).toBe(200);
   return response.json<DashboardResponse>();
 }
+async function options(
+  instance: App,
+  draft: SleepFilters = {},
+  query: Record<string, unknown> = {},
+) {
+  const response = await instance.inject(`/api/options?${queryString({ draft, ...query })}`);
+  expect(response.statusCode, response.body).toBe(200);
+  return response.json<FilterOptions>();
+}
 async function compare(instance: App, query: Record<string, unknown> = {}) {
   const response = await instance.inject(`/api/compare?${queryString(query)}`);
   expect(response.statusCode, response.body).toBe(200);
@@ -269,8 +279,8 @@ describe('condition filtering', () => {
 
   it('returns global per-night facets with original-case labels and untouched raw notes', async () => {
     const instance = await setup();
-    const full = await dashboard(instance);
-    expect(full.options.notes).toEqual([
+    const full = await options(instance);
+    expect(full.notes).toEqual([
       { value: 'café', label: 'Café', count: 1 },
       { value: 'coffee', label: 'Coffee', count: 3 },
       { value: 'evening walk', label: 'Evening Walk', count: 2 },
@@ -279,27 +289,95 @@ describe('condition filtering', () => {
       { value: 'tea', label: 'Tea', count: 1 },
       { value: 'travel', label: 'Travel', count: 1 },
     ]);
-    expect(full.options.cities).toEqual([
+    expect(full.cities).toEqual([
       { value: 'new york', label: 'New York', count: 3 },
       { value: 'york', label: 'York', count: 1 },
       { value: 'yorkshire', label: 'Yorkshire', count: 1 },
     ]);
-    expect(full.options.weather).toEqual([
+    expect(full.weather).toEqual([
       { value: 'clear sky', label: 'Clear Sky', count: 2 },
       { value: 'cloudy', label: 'Cloudy', count: 1 },
       { value: 'rain', label: 'Rain', count: 2 },
     ]);
-    const filtered = await dashboard(
-      instance,
-      { notes: ['tea'] },
-      { pageSize: 1, minQuality: 90, search: 'TEA' },
-    );
-    expect(filtered.options).toEqual(full.options);
-    const empty = await dashboard(instance, { notes: ['no matching tag'] });
-    expect(empty.options).toEqual(full.options);
-    const original = full.nights.find((night) => night.date === '2024-01-08')!;
+    expect(full.weekdays).toEqual([1, 1, 1, 1, 1, 1, 1]);
+    expect(full.snoring).toEqual({ yes: 3, no: 4 });
+    expect(full.matching).toBe(7);
+    const original = (await dashboard(instance)).nights.find(
+      (night) => night.date === '2024-01-08',
+    )!;
     expect(original.notes).toBe(rows[0]!.Notes);
     expect((await instance.inject(`/api/nights/${original.id}`)).json().notes).toBe(original.notes);
+  });
+
+  const counted = (choices: FilterOptions['notes']) =>
+    Object.fromEntries(choices.map(({ value, count }) => [value, count]));
+
+  it('only offers choices left by the date range, quality and search', async () => {
+    const instance = await setup();
+    const recent = await options(instance, {}, { from: '2024-01-10', to: '2024-01-12' });
+    expect(counted(recent.cities)).toEqual({ york: 1, yorkshire: 1 });
+    expect(counted(recent.weather)).toEqual({ rain: 2 });
+    expect(counted(recent.notes)).toEqual({ 'late meal': 1, tea: 1 });
+    expect(recent.weekdays).toEqual([0, 0, 1, 1, 1, 0, 0]);
+    expect(recent.snoring).toEqual({ yes: 2, no: 1 });
+    expect(recent.matching).toBe(3);
+    const searched = await options(instance, {}, { search: 'tea', minQuality: 90 });
+    expect(counted(searched.cities)).toEqual({ yorkshire: 1 });
+  });
+
+  it('updates every other list for a draft while keeping alternatives in its own list', async () => {
+    const instance = await setup();
+    const draft = await options(instance, { cities: ['new york'] });
+    expect(counted(draft.cities)).toEqual({ 'new york': 3, york: 1, yorkshire: 1 });
+    expect(counted(draft.weather)).toEqual({ 'clear sky': 2, cloudy: 1 });
+    expect(draft.weekdays).toEqual([1, 1, 0, 0, 0, 1, 0]);
+    expect(draft.snoring).toEqual({ yes: 1, no: 2 });
+    expect(draft.matching).toBe(3);
+
+    const weekday = await options(instance, { weekdays: [0], snoring: 'no' });
+    expect(weekday.weekdays).toEqual([1, 0, 1, 0, 0, 1, 1]);
+    expect(weekday.snoring).toEqual({ yes: 0, no: 1 });
+
+    const ranged = await options(instance, { ranges: { quality: { min: 70 } } });
+    expect(counted(ranged.cities)).toEqual({ yorkshire: 1 });
+  });
+
+  it('narrows tags further only when all of them must match', async () => {
+    const instance = await setup();
+    const any = await options(instance, { notes: ['late meal'] });
+    expect(counted(any.notes)).toMatchObject({ coffee: 3, 'late meal': 2, tea: 1 });
+    const every = await options(instance, { notes: ['late meal'], noteMode: 'all' });
+    expect(counted(every.notes)).toEqual({
+      café: 1,
+      coffee: 1,
+      'evening walk': 1,
+      'late meal': 2,
+      reading: 1,
+      travel: 1,
+    });
+  });
+
+  it('keeps selected values listed, with their label, when no night is left for them', async () => {
+    const instance = await setup();
+    const draft = await options(
+      instance,
+      { cities: ['new york'], excludedWeather: ['cloudy'] },
+      { from: '2024-01-10', to: '2024-01-12' },
+    );
+    expect(draft.cities).toContainEqual({ value: 'new york', label: 'New York', count: 0 });
+    expect(draft.weather).toEqual([{ value: 'cloudy', label: 'Cloudy', count: 0 }]);
+    expect(draft.matching).toBe(0);
+  });
+
+  it('counts a cohort draft inside the applied conditions', async () => {
+    const instance = await setup();
+    const cohort = await options(
+      instance,
+      { from: '2024-01-09' },
+      { conditions: { notes: ['coffee'] } },
+    );
+    expect(counted(cohort.cities)).toEqual({ 'new york': 2 });
+    expect(cohort.matching).toBe(2);
   });
 
   const baselineValues: Record<NumericMetric, number> = {
@@ -388,7 +466,6 @@ describe('condition filtering', () => {
         { sort: 'quality', order: 'desc', page, pageSize: 2 },
       );
       paged.push(...result.nights.map((night) => night.id));
-      expect(result.options).toEqual(full.options);
       expect(result.summary).toEqual(full.summary);
     }
     expect(paged).toEqual(ids);
@@ -553,7 +630,14 @@ describe('comparison API', () => {
 
   it('reports no-data results and null means/deltas for unmeasured or empty sets', async () => {
     const instance = await setup([]);
-    expect((await dashboard(instance)).options).toEqual({ notes: [], cities: [], weather: [] });
+    expect(await options(instance)).toEqual({
+      notes: [],
+      cities: [],
+      weather: [],
+      weekdays: [0, 0, 0, 0, 0, 0, 0],
+      snoring: { yes: 0, no: 0 },
+      matching: 0,
+    });
     const empty = await compare(instance);
     const noStats = { count: 0, measuredCount: 0, mean: null, median: null };
     expect(empty).toEqual({
@@ -697,7 +781,7 @@ describe('condition and comparison query validation', () => {
   });
   it('rejects repeated serialized-filter query keys', async () => {
     const instance = await setup([]);
-    for (const path of ['dashboard', 'compare']) {
+    for (const path of ['dashboard', 'options', 'compare']) {
       expect(
         (await instance.inject(`/api/${path}?conditions=%7B%7D&conditions=%7B%7D`)).statusCode,
       ).toBe(400);

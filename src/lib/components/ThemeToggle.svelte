@@ -1,14 +1,14 @@
 <script lang="ts">
-  import { Monitor, Moon, Sun } from 'lucide-svelte';
-  import { setThemePreference, themePreference } from '#lib/theme';
+  import { Moon, Sun } from 'lucide-svelte';
+  import { activeTheme, setThemePreference } from '#lib/theme';
 
   const choices = [
     { value: 'light', label: 'Light', icon: Sun },
     { value: 'dark', label: 'Dark', icon: Moon },
-    { value: 'system', label: 'System', icon: Monitor },
   ] as const;
 </script>
 
+<!-- Click, unlike change, also fires on the active theme: choosing it must stop following the system. -->
 <div class="theme" role="radiogroup" aria-label="Color theme">
   {#each choices as { value, label, icon: Icon } (value)}
     <label title={`${label} theme`}>
@@ -16,8 +16,8 @@
         type="radio"
         name="theme"
         {value}
-        checked={$themePreference === value}
-        onchange={() => setThemePreference(value)}
+        checked={$activeTheme === value}
+        onclick={() => setThemePreference(value)}
       />
       <Icon size={15} aria-hidden="true" />
       <span class="sr-only">{label}</span>

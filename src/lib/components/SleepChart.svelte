@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ChevronLeft, ChevronRight } from 'lucide-svelte';
   import type { TrendPoint } from '#lib/contracts';
-  import { dateLabel, duration } from '#lib/format';
+  import { dateLabel, dayLabel, duration } from '#lib/format';
   import { rollingMean, timeTicks } from '#lib/sky';
 
   let { points: source }: { points: TrendPoint[] } = $props();
@@ -189,7 +189,7 @@
     </div>
     <div class="scrub">
       <p class="readout" aria-live="polite" aria-atomic="true">
-        <strong>{dateLabel(current.date)}, {current.date.slice(0, 4)}</strong>
+        <strong>{dayLabel(current.date)}</strong>
         <span>{duration(current.asleep)} asleep</span>
         <span>{current.quality}% quality</span>
       </p>
@@ -344,11 +344,11 @@
     display: flex;
     flex-wrap: wrap;
     gap: 0 14px;
-    min-width: 310px;
+    min-width: 340px;
     color: var(--ink-2);
   }
   .readout strong {
-    min-width: 92px;
+    min-width: 122px;
     color: var(--ink);
     font-weight: 650;
   }

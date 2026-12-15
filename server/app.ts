@@ -2,11 +2,15 @@ import { resolve } from 'node:path';
 import Fastify, { LogController, type FastifyServerOptions } from 'fastify';
 import multipart from '@fastify/multipart';
 import fastifyStatic from '@fastify/static';
-import { comparisonQuerySchema, dashboardQuerySchema } from '../src/lib/contracts.js';
+import {
+  comparisonQuerySchema,
+  dashboardQuerySchema,
+  optionsQuerySchema,
+} from '../src/lib/contracts.js';
 import { comparison } from './comparison.js';
 import { appOptionsSchema, configurationError } from './config.js';
 import { openDatabase } from './database.js';
-import { dashboard, findNight } from './dashboard.js';
+import { dashboard, findNight, options as filterChoices } from './dashboard.js';
 import { ImportError, importSleepCsv, importSleepFile, MAX_CSV_BYTES } from './import.js';
 
 export interface AppOptions {
@@ -105,6 +109,14 @@ export async function createApp(options: AppOptions = {}) {
           error: `Invalid dashboard query: ${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`,
         });
       return dashboard(db, parsed.data);
+    });
+    app.get('/api/options', async (request, reply) => {
+      const parsed = optionsQuerySchema.safeParse(request.query);
+      if (!parsed.success)
+        return reply.code(400).send({
+          error: `Invalid options query: ${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`,
+        });
+      return filterChoices(db, parsed.data);
     });
     app.get('/api/compare', async (request, reply) => {
       const parsed = comparisonQuerySchema.safeParse(request.query);

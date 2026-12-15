@@ -2,9 +2,11 @@ import { asc, eq } from 'drizzle-orm';
 import type {
   DashboardQuery,
   DashboardResponse,
+  OptionsQuery,
   SleepNight,
   Summary,
 } from '../src/lib/contracts.js';
+import type { FilterOptions } from '../src/lib/filters.js';
 import { filterNights, filterOptions, mean, weekday, weekdayLabels } from './conditions.js';
 import type { SleepDatabase } from './database.js';
 import { nights } from './schema.js';
@@ -82,7 +84,6 @@ export function dashboard(db: SleepDatabase, query: DashboardQuery): DashboardRe
   });
   return {
     summary,
-    options: filterOptions(all),
     nights: sorted.slice((page - 1) * query.pageSize, page * query.pageSize),
     trend,
     weekdays,
@@ -93,6 +94,11 @@ export function dashboard(db: SleepDatabase, query: DashboardQuery): DashboardRe
       lastDate: all.at(-1)?.date ?? null,
     },
   };
+}
+
+export function options(db: SleepDatabase, query: OptionsQuery): FilterOptions {
+  const all = readNights(db);
+  return filterOptions(filterNights(all, query), query.draft, all);
 }
 
 export function findNight(db: SleepDatabase, id: string) {

@@ -460,7 +460,7 @@
         {/if}
         {#if opened.compare}
           <div class="view" id="view-compare" hidden={view !== 'compare'}>
-            <ComparisonPanel {query} options={data.options} {refresh} />
+            <ComparisonPanel {query} {refresh} />
           </div>
         {/if}
       </main>
@@ -483,7 +483,10 @@
                 conditions = filters;
                 page = 1;
               }}
-              options={data.options}
+              {query}
+              {refresh}
+              standalone
+              active={filtersOpen}
               idPrefix="global"
             />
           </div>
@@ -648,6 +651,8 @@
     flex: 1;
     overflow-y: auto;
     padding: 0 20px;
+    /* Keeps focused controls above the sticky actions of the editor. */
+    scroll-padding-bottom: 70px;
   }
   .messages {
     position: fixed;

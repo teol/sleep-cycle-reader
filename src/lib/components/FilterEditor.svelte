@@ -1,5 +1,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
+  import * as api from '#lib/api';
+  import { optionsParams } from '#lib/comparison-format';
   import {
     numericMetricKeys,
     numericMetrics,
@@ -13,13 +15,22 @@
   let {
     value,
     onchange,
-    options,
+    query,
+    standalone = false,
+    active,
+    refresh = 0,
     idPrefix,
     includeDates = false,
   }: {
     value: SleepFilters;
     onchange: (filters: SleepFilters) => void;
-    options: FilterOptions;
+    /** Serialized dashboard query: the scope in which choices are counted. */
+    query: string;
+    /** This editor owns the conditions of `query` instead of narrowing them further. */
+    standalone?: boolean;
+    /** Choices are only counted while the editor is on screen. */
+    active: boolean;
+    refresh?: number;
     idPrefix: string;
     includeDates?: boolean;
   } = $props();
@@ -33,6 +44,8 @@
   let errors = $state<string[]>([]);
   let notice = $state('');
   let nativeReset = $state(0);
+  let options = $state<FilterOptions | null>(null);
+  let optionsFailed = $state(false);
   let form: HTMLFormElement;
   const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   let activeMetrics = $derived(numericMetricKeys.filter((key) => ranges[key]));
@@ -68,6 +81,53 @@
     });
   });
 
+  /** The rules as currently edited, before validation. */
+  function candidate(): SleepFilters {
+    const rules: SleepFilters = JSON.parse(JSON.stringify(draft));
+    delete rules.ranges;
+    for (const key of activeMetrics) {
+      const range = ranges[key]!;
+      const scale = numericMetrics[key].scale;
+      const rule = {
+        ...(range.presence ? { presence: range.presence } : {}),
+        ...(range.presence !== 'missing' && range.min !== ''
+          ? { min: Number(range.min) * scale }
+          : {}),
+        ...(range.presence !== 'missing' && range.max !== ''
+          ? { max: Number(range.max) * scale }
+          : {}),
+      };
+      if (Object.keys(rule).length) (rules.ranges ??= {})[key] = rule;
+    }
+    if (!rules.notes?.length) delete rules.noteMode;
+    return rules;
+  }
+
+  // Counts follow the draft itself, so choices update before anything is applied. A half-typed or
+  // contradictory range keeps the last valid counts.
+  let validDraft = $derived(sleepFiltersSchema.safeParse(candidate()).data);
+  let countParams = $derived(validDraft && optionsParams(query, validDraft, standalone));
+  $effect(() => {
+    const params = countParams;
+    refresh;
+    if (!active || !params) return;
+    const controller = new AbortController();
+    const timer = setTimeout(async () => {
+      try {
+        const result = await api.options(params, controller.signal);
+        if (controller.signal.aborted) return;
+        options = result;
+        optionsFailed = false;
+      } catch {
+        if (!controller.signal.aborted) optionsFailed = true;
+      }
+    }, 80);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  });
+
   function setField<K extends keyof SleepFilters>(key: K, value: SleepFilters[K] | '') {
     if (value === '' || value === undefined || (Array.isArray(value) && !value.length)) {
       delete draft[key];
@@ -85,8 +145,8 @@
     );
   }
 
-  function facetChoices(choices: FacetOption[], key: FacetKey, excluded: ExcludedKey) {
-    const result: { value: string; label: string; count: number | null }[] = [...choices];
+  function facetChoices(choices: FacetOption[] | undefined, key: FacetKey, excluded: ExcludedKey) {
+    const result: { value: string; label: string; count: number | null }[] = [...(choices ?? [])];
     for (const selected of [...(draft[key] ?? []), ...(draft[excluded] ?? [])]) {
       if (!result.some((choice) => choice.value === selected)) {
         result.push({ value: selected, label: selected, count: null });
@@ -132,24 +192,7 @@
       form.reportValidity();
       return;
     }
-    const candidate: SleepFilters = JSON.parse(JSON.stringify(draft));
-    delete candidate.ranges;
-    for (const key of activeMetrics) {
-      const range = ranges[key]!;
-      const scale = numericMetrics[key].scale;
-      const rule = {
-        ...(range.presence ? { presence: range.presence } : {}),
-        ...(range.presence !== 'missing' && range.min !== ''
-          ? { min: Number(range.min) * scale }
-          : {}),
-        ...(range.presence !== 'missing' && range.max !== ''
-          ? { max: Number(range.max) * scale }
-          : {}),
-      };
-      if (Object.keys(rule).length) (candidate.ranges ??= {})[key] = rule;
-    }
-    if (!candidate.notes?.length) delete candidate.noteMode;
-    const result = sleepFiltersSchema.safeParse(candidate);
+    const result = sleepFiltersSchema.safeParse(candidate());
     if (!result.success) {
       errors = result.error.issues.map((issue) => {
         const metric = issue.path[0] === 'ranges' ? (issue.path[1] as NumericMetric) : undefined;
@@ -180,7 +223,7 @@
   excluded: ExcludedKey,
   presence: PresenceKey,
   title: string,
-  choices: FacetOption[],
+  choices: FacetOption[] | undefined,
 )}
   {@const available = facetChoices(choices, key, excluded)}
   <details class="disclosure">
@@ -246,11 +289,15 @@
               >{/if}
           </label>
         {:else}
-          <p class="hint">No recorded {title.toLowerCase()} available.</p>
+          <p class="hint">
+            {options
+              ? `No ${title.toLowerCase()} recorded on the nights left.`
+              : 'Counting nights…'}
+          </p>
         {/each}
       </fieldset>
       <p id={`${idPrefix}-${key}-counts`} class="hint">
-        Counts cover every imported night. Select nothing to keep them all.
+        Counts follow your dates, search and other filters. Select nothing to keep them all.
       </p>
       <details class="advanced">
         <summary
@@ -323,9 +370,9 @@
     </fieldset>
   {/if}
   <div class="context-grid">
-    {@render facet('notes', 'excludedNotes', 'notesPresence', 'Notes', options.notes)}
-    {@render facet('cities', 'excludedCities', 'cityPresence', 'Cities', options.cities)}
-    {@render facet('weather', 'excludedWeather', 'weatherPresence', 'Weather', options.weather)}
+    {@render facet('notes', 'excludedNotes', 'notesPresence', 'Notes', options?.notes)}
+    {@render facet('cities', 'excludedCities', 'cityPresence', 'Cities', options?.cities)}
+    {@render facet('weather', 'excludedWeather', 'weatherPresence', 'Weather', options?.weather)}
   </div>
   <details class="disclosure">
     <summary
@@ -356,6 +403,9 @@
               onchange={(event) => toggleWeekday(index, event.currentTarget.checked)}
             />
             <span>{day}</span>
+            {#if options}<span class="option-count" aria-label={`${options.weekdays[index]} nights`}
+                >{options.weekdays[index]?.toLocaleString('en-US')}</span
+              >{/if}
           </label>
         {/each}
       </fieldset>
@@ -367,8 +417,9 @@
           onchange={(event) =>
             setField('snoring', event.currentTarget.value as SleepFilters['snoring'])}
         >
-          <option value="">Any</option><option value="yes">Yes</option><option value="no">No</option
-          >
+          <option value="">Any</option>
+          <option value="yes">Yes{options ? ` (${options.snoring.yes})` : ''}</option>
+          <option value="no">No{options ? ` (${options.snoring.no})` : ''}</option>
         </select>
       </label>
       <div class="time-grid" aria-describedby={`${idPrefix}-time-help`}>
@@ -497,7 +548,12 @@
   <div class="actions">
     <button class="btn-fill" type="submit">Apply filters</button>
     <button class="btn-plain" type="button" onclick={reset}>Reset filters</button>
-    <span role="status" class="hint">{notice}</span>
+    <span role="status" class="hint"
+      >{#if notice}{notice}{:else if optionsFailed}Counts could not be updated.{:else if options && validDraft}{options.matching.toLocaleString(
+          'en-US',
+        )}
+        {options.matching === 1 ? 'night matches' : 'nights match'}{/if}</span
+    >
   </div>
 </form>
 

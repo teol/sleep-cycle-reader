@@ -1,4 +1,4 @@
-import { dateLabel } from './format.js';
+import { dateLabel, dayLabel } from './format.js';
 
 /**
  * Geometry of the night chart. Clock positions are hours after noon (0 = noon, 12 = midnight,
@@ -81,7 +81,9 @@ export function timeTicks(first: number, last: number, max: number): TimeTick[] 
     if (Math.floor(days / step) + 1 <= max)
       return Array.from({ length: Math.floor(days / step) + 1 }, (_, index) => {
         const time = first + index * step * DAY;
-        return { time, label: dateLabel(new Date(time).toISOString()) };
+        const date = new Date(time).toISOString();
+        // Weekly steps always land on the same weekday: naming it would only add noise.
+        return { time, label: step < 7 ? dayLabel(date, false) : dateLabel(date) };
       });
   const from = new Date(first);
   for (const step of [1, 2, 3, 6, 12, 24, 60, 120]) {

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight } from 'lucide-svelte';
   import type { DashboardResponse, SortKey } from '#lib/contracts';
-  import { clock, dateLabel, duration, notesLabel } from '#lib/format';
+  import { clock, dateLabel, dayLabel, duration, notesLabel } from '#lib/format';
   import { clockLabel, nightSpan, qualityBand, skyWindow, type NightSpan } from '#lib/sky';
 
   let {
@@ -126,7 +126,7 @@
                 onclick={(event) => {
                   event.stopPropagation();
                   onopen(night.id);
-                }}>{dateLabel(night.date)}, {night.date.slice(0, 4)}</button
+                }}>{dayLabel(night.date)}</button
               ></td
             >
             <td class="span"

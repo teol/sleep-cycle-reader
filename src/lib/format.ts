@@ -19,6 +19,20 @@ export function dateLabel(value: string, full = false): string {
   return Number.isNaN(date.getTime()) ? value : (full ? fullFormat : dayFormat).format(date);
 }
 
+const weekdayFormat = new Intl.DateTimeFormat('en-US', {
+  weekday: 'short',
+  month: 'short',
+  day: 'numeric',
+  timeZone: 'UTC',
+});
+
+/** Compact date with its weekday: "Mon, Jan 8, 2024", or without the year on a chart axis. */
+export function dayLabel(value: string, year = true): string {
+  const date = new Date(`${value.slice(0, 10)}T12:00:00Z`);
+  if (Number.isNaN(date.getTime())) return value;
+  return `${weekdayFormat.format(date)}${year ? `, ${value.slice(0, 4)}` : ''}`;
+}
+
 export function dateRange(from: string, to: string): string {
   const firstYear = from.slice(0, 4);
   const lastYear = to.slice(0, 4);

@@ -53,9 +53,9 @@ describe('night chart geometry', () => {
 
   it('aligns ticks with the calendar and respects the limit', () => {
     expect(timeTicks(noon('2024-01-01'), noon('2024-01-03'), 6).map((tick) => tick.label)).toEqual([
-      'Jan 1',
-      'Jan 2',
-      'Jan 3',
+      'Mon, Jan 1',
+      'Tue, Jan 2',
+      'Wed, Jan 3',
     ]);
     expect(timeTicks(noon('2024-11-15'), noon('2025-02-20'), 4).map((tick) => tick.label)).toEqual([
       'Dec 2024',

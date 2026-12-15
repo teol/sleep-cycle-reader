@@ -3,6 +3,7 @@ import {
   clock,
   dateLabel,
   dateRange,
+  dayLabel,
   daysBefore,
   duration,
   notesLabel,
@@ -15,6 +16,11 @@ describe('wall-clock display helpers', () => {
     expect(dateLabel('2024-01-08')).toBe('Jan 8');
     expect(dateLabel('2024-01-08', true)).toBe('Monday, January 8, 2024');
     expect(dateLabel('not-a-date')).toBe('not-a-date');
+  });
+  it('names the weekday in compact dates', () => {
+    expect(dayLabel('2024-01-08')).toBe('Mon, Jan 8, 2024');
+    expect(dayLabel('2024-01-08', false)).toBe('Mon, Jan 8');
+    expect(dayLabel('not-a-date')).toBe('not-a-date');
   });
   it('displays the year on both sides of a multi-year range', () => {
     expect(dateRange('2023-12-31', '2024-01-08')).toBe('Dec 31, 2023 – Jan 8, 2024');

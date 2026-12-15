@@ -15,6 +15,7 @@ import { APP_ORIGIN, APP_SCHEME, createProtocolHandler, isAppUrl } from './proto
 import { startupErrorMessage } from './startup-error.js';
 
 const PRODUCT_NAME = 'Sleep Cycle Reader';
+const developmentIcon = join(projectRoot, 'resources', 'icon.png');
 
 // The interface draws its own title bar. Keep the height in sync with --header in src/app.css.
 const TITLE_BAR_HEIGHT = 52;
@@ -53,6 +54,7 @@ function createWindow() {
     show: false,
     backgroundColor: (nativeTheme.shouldUseDarkColors ? DARK : LIGHT).color,
     ...titleBarOptions(),
+    ...(app.isPackaged ? {} : { icon: developmentIcon }),
     webPreferences: {
       sandbox: true,
       contextIsolation: true,
@@ -152,6 +154,8 @@ async function start() {
     callback(false),
   );
   session.defaultSession.setPermissionCheckHandler(() => false);
+  // Packaged applications get their icon from the installer; from source, Electron shows its own.
+  if (!app.isPackaged) app.dock?.setIcon(developmentIcon);
   installMenu();
   createWindow();
   app.on('activate', showWindow);

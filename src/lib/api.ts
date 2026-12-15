@@ -1,5 +1,5 @@
 import type { DashboardResponse, ImportResult, SleepNight } from './contracts';
-import type { ComparisonResponse } from './filters';
+import type { ComparisonResponse, FilterOptions } from './filters';
 import { MAX_CSV_BYTES } from './limits';
 
 const API_BASE = '/api';
@@ -24,6 +24,10 @@ export async function dashboard(params: string, signal: AbortSignal): Promise<Da
 
 export async function compare(params: string, signal: AbortSignal): Promise<ComparisonResponse> {
   return responseBody<ComparisonResponse>(await fetch(`${API_BASE}/compare?${params}`, { signal }));
+}
+
+export async function options(params: string, signal: AbortSignal): Promise<FilterOptions> {
+  return responseBody<FilterOptions>(await fetch(`${API_BASE}/options?${params}`, { signal }));
 }
 
 export async function night(id: string, signal: AbortSignal): Promise<SleepNight> {

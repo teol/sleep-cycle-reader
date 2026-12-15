@@ -20,14 +20,19 @@ test('themes, advanced filters, condition rankings and independent cohorts', asy
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  // Until someone chooses, the theme follows the system, including while the page is open.
   const theme = page.getByRole('radiogroup', { name: 'Color theme' });
-  await theme.getByRole('radio', { name: 'Light' }).check({ force: true });
+  await expect(theme.getByRole('radio')).toHaveCount(2);
+  await expect(theme.getByRole('radio', { name: 'Dark' })).toBeChecked();
+  await page.emulateMedia({ colorScheme: 'light' });
+  await expect(theme.getByRole('radio', { name: 'Light' })).toBeChecked();
+  // Choosing the theme already on screen is a choice too: it stops following the system.
+  await theme.getByRole('radio', { name: 'Light' }).click({ force: true });
+  await page.emulateMedia({ colorScheme: 'dark' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.reload();
   await expect(theme.getByRole('radio', { name: 'Light' })).toBeChecked();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await theme.getByRole('radio', { name: 'System' }).check({ force: true });
-  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await theme.getByRole('radio', { name: 'Dark' }).check({ force: true });
@@ -191,6 +196,40 @@ test('filter validation stays visible and reset clears incomplete native dates',
   await cohortA.getByRole('button', { name: 'Apply filters', exact: true }).click();
   await expect(cohortA.getByRole('alert')).toHaveCount(0);
   expect(focusErrors).toEqual([]);
+});
+
+test('choices and counts follow the other filters, before anything is applied', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await importSamples(page);
+  const filters = page.locator('#filters-panel');
+  const list = (name: string) =>
+    filters.locator('details.disclosure > summary').filter({ hasText: new RegExp(`^${name}`) });
+  const city = (name: string) =>
+    filters.getByRole('group', { name: 'Include cities' }).getByRole('checkbox', { name });
+
+  await page.getByRole('button', { name: 'Filters' }).click();
+  await list('Cities').click();
+  await expect(city('Quiet Harbor 1 nights')).toBeVisible();
+  await page.getByRole('button', { name: 'Close filters' }).click();
+
+  // The only night in Quiet Harbor is January 6.
+  await page.getByLabel('From wake date').fill('2024-01-08');
+  await page.getByRole('button', { name: 'Filters' }).click();
+  await expect(city('Testville 28 nights')).toBeVisible();
+  await expect(city('Quiet Harbor')).toHaveCount(0);
+
+  await list('Weather').click();
+  await filters
+    .getByRole('group', { name: 'Include weather' })
+    .getByRole('checkbox', { name: 'Sunny 14 nights' })
+    .check();
+  await expect(city('Testville 14 nights')).toBeVisible();
+  await expect(filters.getByRole('status')).toHaveText('14 nights match');
+  await expect(page.locator('.results-status')).toHaveText('28 of 35 nights');
+  await filters.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(page.locator('.results-status')).toHaveText('14 of 35 nights');
 });
 
 test('theme controls still work when browser storage is blocked', async ({ page }) => {
