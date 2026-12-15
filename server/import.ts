@@ -157,8 +157,8 @@ export function parseSleepCsv(input: Buffer | string): SleepNight[] {
     const asleep = requiredNumber('Time asleep (seconds)', 0, 7 * 86400);
     if (asleep > inBed)
       invalid(row, 'Time asleep (seconds)', 'expected no more than "Time in bed (seconds)"');
-    // Timestamp order is deliberately not checked: unfinished sessions carry a placeholder wake
-    // time, and wall clocks can go backwards across DST or travel. Durations are authoritative.
+    // Timestamp order is deliberately not checked: wall clocks can go backwards across DST or
+    // travel, and unfinished sessions carry a placeholder wake time. Durations are authoritative.
     return {
       id: createHash('sha256').update(`${bedtime}\n${wakeTime}`).digest('hex'),
       bedtime,
@@ -192,17 +192,28 @@ export function parseSleepCsv(input: Buffer | string): SleepNight[] {
   });
 }
 
+/** A session that never ended: no time in bed and a placeholder wake time before its bedtime. */
+function isUnfinished(night: SleepNight): boolean {
+  return night.inBed === 0 && night.wakeTime <= night.bedtime;
+}
+
 export function importSleepCsv(db: SleepDatabase, input: Buffer | string): ImportResult {
   const parsed = parseSleepCsv(input);
+  const finished = parsed.filter((night) => !isUnfinished(night));
   return db.transaction((tx) => {
     let inserted = 0;
-    for (const night of parsed)
+    for (const night of finished)
       inserted += tx
         .insert(nights)
         .values(night)
         .onConflictDoNothing({ target: nights.id })
         .run().changes;
-    return { inserted, skipped: parsed.length - inserted, total: parsed.length };
+    return {
+      inserted,
+      skipped: finished.length - inserted,
+      unfinished: parsed.length - finished.length,
+      total: parsed.length,
+    };
   });
 }
 

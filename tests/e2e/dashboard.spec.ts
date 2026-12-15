@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { browserCsv } from '../fixtures/browser.js';
+import { csv } from '../fixtures/synthetic.js';
 
 // Only synthetic sleep records enter this server or its screenshots/traces.
 test('import, explore, filter, sort and inspect nights on a local production build', async ({
@@ -54,6 +55,24 @@ test('import, explore, filter, sort and inspect nights on a local production bui
   });
   await expect(
     page.getByRole('status').filter({ hasText: '0 nights imported. 35 already present' }),
+  ).toBeVisible();
+  await expect(page.locator('.results-status')).toContainText('35 nights in view');
+
+  await upload.setInputFiles({
+    name: 'unfinished.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      csv([
+        {
+          'Woke up': '1970-01-01 00:00:00',
+          'Time in bed (seconds)': '0',
+          'Time asleep (seconds)': '0',
+        },
+      ]),
+    ),
+  });
+  await expect(
+    page.getByRole('status').filter({ hasText: '1 unfinished session ignored.' }),
   ).toBeVisible();
   await expect(page.locator('.results-status')).toContainText('35 nights in view');
 

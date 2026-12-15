@@ -14,6 +14,12 @@ import {
 import { nights } from '../server/schema.js';
 import { baseline, csv, type SyntheticRow } from './fixtures/synthetic.js';
 
+const unfinished: SyntheticRow = {
+  'Woke up': '1970-01-01 00:00:00',
+  'Time in bed (seconds)': '0',
+  'Time asleep (seconds)': '0',
+};
+
 const resources: Array<() => void> = [];
 afterEach(() => {
   for (const close of resources.splice(0).reverse()) close();
@@ -154,11 +160,6 @@ describe('Sleep Cycle CSV parser', () => {
   });
 
   it('keeps wall-clock order anomalies, which exports legitimately contain', () => {
-    const unfinished = {
-      'Woke up': '1970-01-01 00:00:00',
-      'Time in bed (seconds)': '0',
-      'Time asleep (seconds)': '0',
-    };
     // The clock goes back one hour during this nap and its wake window.
     const autumnNap = {
       'Went to bed': '2024-10-27 02:50:00',
@@ -228,10 +229,16 @@ describe('Sleep Cycle CSV parser', () => {
 describe('transactional importer and SQLite migrations', () => {
   it('skips duplicates without overwriting, including duplicates in one file', () => {
     const { db } = database();
-    expect(importSleepCsv(db, csv([{}, {}]))).toEqual({ inserted: 1, skipped: 1, total: 2 });
+    expect(importSleepCsv(db, csv([{}, {}]))).toEqual({
+      inserted: 1,
+      skipped: 1,
+      unfinished: 0,
+      total: 2,
+    });
     expect(importSleepCsv(db, csv([{ Notes: 'Replacement', 'Sleep Quality': '10%' }]))).toEqual({
       inserted: 0,
       skipped: 1,
+      unfinished: 0,
       total: 1,
     });
     expect(db.select().from(nights).all()).toHaveLength(1);
@@ -284,8 +291,65 @@ describe('transactional importer and SQLite migrations', () => {
     resources.push(() => second.sqlite.close());
     expect(second.db.select().from(nights).all()).toHaveLength(1);
     expect(second.sqlite.prepare('select count(*) as n from __drizzle_migrations').get()).toEqual({
-      n: 1,
+      n: 2,
     });
+  });
+
+  it('ignores unfinished sessions and reports them separately from duplicates', () => {
+    const { db } = database();
+    const zeroLength = {
+      'Went to bed': '2024-01-09 22:00:00',
+      'Woke up': '2024-01-10 07:00:00',
+      'Time in bed (seconds)': '0',
+      'Time asleep (seconds)': '0',
+    };
+    const input = csv([{}, unfinished, zeroLength]);
+    expect(importSleepCsv(db, input)).toEqual({
+      inserted: 2,
+      skipped: 0,
+      unfinished: 1,
+      total: 3,
+    });
+    expect(importSleepCsv(db, input)).toEqual({
+      inserted: 0,
+      skipped: 2,
+      unfinished: 1,
+      total: 3,
+    });
+    expect(
+      db
+        .select()
+        .from(nights)
+        .all()
+        .map((night) => night.date)
+        .sort(),
+    ).toEqual(['2024-01-08', '2024-01-10']);
+  });
+
+  it('removes unfinished sessions stored by earlier versions, and nothing else', () => {
+    const directory = mkdtempSync(join(tmpdir(), 'sleep-cleanup-test-'));
+    resources.push(() => rmSync(directory, { recursive: true, force: true }));
+    const path = join(directory, 'test.sqlite');
+    const first = openDatabase(path);
+    const autumnNap = {
+      'Went to bed': '2024-10-27 02:50:00',
+      'Woke up': '2024-10-27 02:20:00',
+      'Time in bed (seconds)': '1800',
+      'Time asleep (seconds)': '1500',
+    };
+    const stored = parseSleepCsv(csv([{}, unfinished, autumnNap]));
+    first.db.insert(nights).values(stored).run();
+    // Return to the state before the cleanup migration.
+    first.sqlite.exec(
+      'DELETE FROM __drizzle_migrations WHERE created_at = (SELECT max(created_at) FROM __drizzle_migrations)',
+    );
+    first.sqlite.close();
+    const second = openDatabase(path);
+    resources.push(() => second.sqlite.close());
+    const remaining = second.db.select().from(nights).all();
+    expect(remaining.map((night) => night.id).sort()).toEqual(
+      [stored[0]!.id, stored[2]!.id].sort(),
+    );
   });
 
   it('supports explicit file imports and enforces file size before parsing', () => {
@@ -294,7 +358,12 @@ describe('transactional importer and SQLite migrations', () => {
     const path = join(directory, 'synthetic.csv');
     const { db } = database();
     writeFileSync(path, csv());
-    expect(importSleepFile(db, path)).toEqual({ inserted: 1, skipped: 0, total: 1 });
+    expect(importSleepFile(db, path)).toEqual({
+      inserted: 1,
+      skipped: 0,
+      unfinished: 0,
+      total: 1,
+    });
     writeFileSync(path, Buffer.alloc(MAX_CSV_BYTES + 1));
     expect(() => importSleepFile(db, path)).toThrow('16 MiB');
   });

@@ -212,7 +212,10 @@
     try {
       const result = await api.import(file, controller.signal);
       if (controller.signal.aborted) return;
-      notice = `${result.inserted.toLocaleString('en-US')} ${result.inserted === 1 ? 'night' : 'nights'} imported. ${result.skipped.toLocaleString('en-US')} already present and skipped. Your sleep story is up to date.`;
+      const unfinished = result.unfinished
+        ? ` ${result.unfinished.toLocaleString('en-US')} unfinished ${result.unfinished === 1 ? 'session' : 'sessions'} ignored.`
+        : '';
+      notice = `${result.inserted.toLocaleString('en-US')} ${result.inserted === 1 ? 'night' : 'nights'} imported. ${result.skipped.toLocaleString('en-US')} already present and skipped.${unfinished} Your sleep story is up to date.`;
       page = 1;
       refresh += 1;
     } catch (cause) {

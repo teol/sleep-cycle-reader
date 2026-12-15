@@ -119,6 +119,8 @@ The dashboard does not claim statistical significance.
   Missing optional measurements remain `null`, not zero.
 - Import is validated and **all-or-nothing**: an invalid row rejects the import rather than leaving
   a partially imported file.
+- **Unfinished sessions** (no time in bed and a placeholder wake time) are ignored, and the import
+  message reports how many. Any stored by an earlier version are removed at the next startup.
 - A matching **bedtime + wake time** identifies a duplicate. Duplicates are skipped, not overwritten:
   editing other fields in a CSV and reimporting will not update the existing night.
 - Timestamps are preserved as exported **wall-clock times**. The export has no timezone, so the app

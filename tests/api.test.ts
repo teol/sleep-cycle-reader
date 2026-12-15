@@ -251,8 +251,18 @@ describe('dashboard API', () => {
 describe('uploads, browser protections, config and lifecycle', () => {
   it('imports one multipart file, skips duplicate imports and rejects a malformed batch atomically', async () => {
     const instance = await app();
-    expect((await load(instance)).json()).toEqual({ inserted: 1, skipped: 0, total: 1 });
-    expect((await load(instance)).json()).toEqual({ inserted: 0, skipped: 1, total: 1 });
+    expect((await load(instance)).json()).toEqual({
+      inserted: 1,
+      skipped: 0,
+      unfinished: 0,
+      total: 1,
+    });
+    expect((await load(instance)).json()).toEqual({
+      inserted: 0,
+      skipped: 1,
+      unfinished: 0,
+      total: 1,
+    });
     const response = await instance.inject({
       method: 'POST',
       url: '/api/import',

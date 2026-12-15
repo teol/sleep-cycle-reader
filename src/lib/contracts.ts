@@ -105,7 +105,10 @@ export interface DashboardResponse {
 }
 export interface ImportResult {
   inserted: number;
+  /** Already stored, or repeated in the same file. */
   skipped: number;
+  /** Sessions without a recorded end, which are never stored. */
+  unfinished: number;
   total: number;
 }
 export interface ApiError {
