@@ -102,7 +102,9 @@ yarn build
 yarn start:electron
 ```
 
-`yarn package` builds installers for the current operating system in `release/`. The environment
+`yarn package` builds installers for the current operating system in `release/`. Packaging stops if
+anything other than the application and its dependencies, such as a local export or database, would be
+included. The environment
 variables above configure the web server only.
 
 ## Explore and compare

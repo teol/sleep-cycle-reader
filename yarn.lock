@@ -61,7 +61,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@electron/asar@npm:3.4.1, @electron/asar@npm:^3.3.1":
+"@electron/asar@npm:3.4.1, @electron/asar@npm:^3.3.1, @electron/asar@npm:^3.4.1":
   version: 3.4.1
   resolution: "@electron/asar@npm:3.4.1"
   dependencies:
@@ -5690,6 +5690,7 @@ __metadata:
   version: 0.0.0-use.local
   resolution: "sleep-cycle-reader@workspace:."
   dependencies:
+    "@electron/asar": "npm:^3.4.1"
     "@fastify/multipart": "npm:^10.1.6"
     "@fastify/static": "npm:^10.1.7"
     "@opentelemetry/api": "npm:^1.9.0"
