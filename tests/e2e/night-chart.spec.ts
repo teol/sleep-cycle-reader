@@ -52,6 +52,31 @@ test('a night and a nap on the same wake date can both be pointed at', async ({ 
   await expect(page.getByRole('dialog')).toContainText('11:00 PM');
 });
 
+test('the chart keeps its position after reading a night with the keyboard', async ({ page }) => {
+  await page.goto('/');
+  await importSamples(page);
+  const sky = slider(page);
+  await sky.focus();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect(
+    page.getByRole('dialog').getByRole('heading', { name: 'Tuesday, January 2, 2024' }),
+  ).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(sky).toBeFocused();
+  await expect(sky).toHaveAttribute('aria-valuenow', '2');
+  await page.keyboard.press('ArrowRight');
+  await expect(sky).toHaveAttribute('aria-valuenow', '3');
+
+  // Nights read from the panel move the position too.
+  await page.keyboard.press('Enter');
+  await page.getByRole('button', { name: 'Next night' }).click();
+  await expect(page.getByRole('heading', { name: 'Thursday, January 4, 2024' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sky).toHaveAttribute('aria-valuenow', '4');
+});
+
 test('a night that fails to load is announced under its own date', async ({ page }) => {
   await page.goto('/');
   await importSamples(page);

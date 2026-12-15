@@ -31,6 +31,8 @@
   let headHeight = $state(130);
   let footHeight = $state(100);
   let hovered = $state<string | null>(null);
+  // The keyboard resumes from the last night reached or read, once nothing is highlighted.
+  let place = $state<string | null>(null);
   // Hiding and showing the view restarts CSS animations: the nights arrive only once.
   let arriving = $state(true);
 
@@ -86,7 +88,13 @@
   let active = $derived(
     nights.find((night) => night.id === hovered) ?? nights.find((night) => night.id === openId),
   );
-  let activeIndex = $derived(active ? nights.indexOf(active) : nights.length - 1);
+  let activeIndex = $derived.by(() => {
+    const index = active ? nights.indexOf(active) : nights.findIndex((night) => night.id === place);
+    return index < 0 ? nights.length - 1 : index;
+  });
+  $effect(() => {
+    if (openId) place = openId;
+  });
   let tip = $derived(nights.find((night) => night.id === hovered));
   let tipOnLeft = $derived(tip ? x(tip.time) > width - 260 : false);
 
@@ -126,12 +134,13 @@
     };
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
-      const night = active ?? nights.at(-1);
+      const night = nights[activeIndex];
       if (night) onopen(night.id);
     } else if (event.key in moves) {
       event.preventDefault();
       event.stopPropagation();
       hovered = nights[Math.min(nights.length - 1, Math.max(0, moves[event.key]))]?.id ?? null;
+      place = hovered;
     }
   }
   const describe = (night: (typeof nights)[number]) =>
