@@ -4,6 +4,7 @@ node_modules/
 .svelte-kit/
 build/
 dist/
+release/
 coverage/
 playwright-report/
 test-results/

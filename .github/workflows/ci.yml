@@ -2,12 +2,14 @@ name: CI
 
 on:
   pull_request:
+  # Reused by release.yml before packaging a commit from main.
+  workflow_call:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
@@ -48,3 +50,6 @@ jobs:
       - name: Browser smoke tests (desktop and mobile)
         if: matrix.node == '22'
         run: yarn test:e2e
+      - name: Desktop application smoke test
+        if: matrix.node == '22'
+        run: xvfb-run --auto-servernum yarn test:electron

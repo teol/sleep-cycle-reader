@@ -1,0 +1,61 @@
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { _electron, expect, test } from '@playwright/test';
+import { browserCsv } from '../fixtures/browser.js';
+
+let userData: string;
+test.beforeEach(() => {
+  userData = mkdtempSync(join(tmpdir(), 'sleep-electron-test-'));
+});
+test.afterEach(() => {
+  rmSync(userData, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+});
+
+async function launch() {
+  const executablePath = process.env.ELECTRON_APP_PATH;
+  // Hosted Linux runners cannot use Chromium's sandbox outside an installed package.
+  const args = process.env.CI && process.platform === 'linux' ? ['--no-sandbox'] : [];
+  const app = await _electron.launch({
+    ...(executablePath ? { executablePath, args } : { args: [...args, '.'] }),
+    env: { ...(process.env as Record<string, string>), SLEEP_CYCLE_USER_DATA_DIR: userData },
+  });
+  return { app, page: await app.firstWindow() };
+}
+
+// Only synthetic sleep records enter this disposable profile.
+test('imports nights and keeps them and the theme after a restart', async () => {
+  const first = await launch();
+  const errors: string[] = [];
+  const remoteRequests: string[] = [];
+  first.page.on('pageerror', (error) => errors.push(error.message));
+  first.page.on('request', (entry) => {
+    if (!entry.url().startsWith('app://sleep-cycle-reader/')) remoteRequests.push(entry.url());
+  });
+  if (process.env.ELECTRON_APP_PATH)
+    expect(await first.app.evaluate(({ app }) => app.isPackaged)).toBe(true);
+  await expect(first.page.getByRole('heading', { name: 'Let’s start with yours.' })).toBeVisible();
+  await first.page.getByLabel('Choose a Sleep Cycle CSV export').setInputFiles({
+    name: 'synthetic.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(browserCsv),
+  });
+  await expect(first.page.locator('.results-status')).toContainText('35 nights in view');
+  await first.page.getByLabel('Color theme').selectOption('dark');
+  await expect(first.page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  expect(await first.page.evaluate(() => 'require' in window || 'process' in window)).toBe(false);
+  expect(await first.page.evaluate(() => window.open('https://example.com/'))).toBeNull();
+  expect(errors).toEqual([]);
+  expect(remoteRequests).toEqual([]);
+  await first.app.close();
+
+  expect(existsSync(join(userData, 'sleep.sqlite'))).toBe(true);
+  // A clean shutdown checkpoints and removes the write-ahead log.
+  expect(existsSync(join(userData, 'sleep.sqlite-wal'))).toBe(false);
+
+  const second = await launch();
+  await expect(second.page.locator('.results-status')).toContainText('35 nights in view');
+  await expect(second.page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await second.app.close();
+});

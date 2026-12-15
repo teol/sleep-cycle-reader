@@ -10,6 +10,12 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["server/**/*.ts", "src/lib/contracts.ts", "tests/**/*.ts", "drizzle.config.ts"],
-  "exclude": ["tests/e2e"]
+  "include": [
+    "server/**/*.ts",
+    "electron/**/*.ts",
+    "src/lib/contracts.ts",
+    "tests/**/*.ts",
+    "drizzle.config.ts"
+  ],
+  "exclude": ["tests/e2e", "tests/electron"]
 }

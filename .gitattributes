@@ -1,0 +1,2 @@
+# Keep identical sources, migrations and lockfile on Windows build machines.
+* text=auto eol=lf
