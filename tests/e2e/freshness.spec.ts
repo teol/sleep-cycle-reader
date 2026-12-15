@@ -66,3 +66,39 @@ test('hidden Compare sends no request and catches up when shown again', async ({
   await page.waitForTimeout(400);
   expect(requests).toEqual([]);
 });
+
+test('choices that could not be counted again are withdrawn, except selected ones', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await importSamples(page);
+  await page.getByRole('button', { name: 'Filters' }).click();
+  const filters = page.locator('#filters-panel');
+  await filters
+    .locator('details.disclosure > summary')
+    .filter({ hasText: /^Cities/ })
+    .click();
+  const cities = filters.getByRole('group', { name: 'Include cities' }).getByRole('checkbox');
+  await expect(cities).toHaveCount(2);
+  await cities.first().check();
+  await filters.getByRole('button', { name: 'Apply filters' }).click();
+  await expect(page.locator('.results-status')).toHaveText('1 of 35 nights');
+
+  await page.route('**/api/options**', (route) =>
+    route.fulfill({ status: 500, json: { error: 'Synthetic failure.' } }),
+  );
+  await filters.getByRole('button', { name: 'Close filters' }).click();
+  await page.getByLabel('From wake date').fill('2024-01-03');
+  await page.getByRole('button', { name: 'Filters' }).click();
+  await expect(filters.getByRole('alert')).toContainText('could not be counted');
+  await expect(filters.getByRole('alert')).toBeInViewport();
+  await expect(cities).toHaveCount(1);
+  await expect(cities.first()).toBeChecked();
+  await expect(filters.locator('.option-count')).toHaveCount(0);
+
+  await page.unroute('**/api/options**');
+  await filters.getByRole('button', { name: 'Count again' }).click();
+  await expect(filters.getByRole('alert')).toHaveCount(0);
+  await expect(cities).toHaveCount(2);
+  await cities.first().uncheck();
+});

@@ -46,6 +46,7 @@
   let nativeReset = $state(0);
   let options = $state<FilterOptions | null>(null);
   let optionsFailed = $state(false);
+  let retry = $state(0);
   let form: HTMLFormElement;
   const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
   let activeMetrics = $derived(numericMetricKeys.filter((key) => ranges[key]));
@@ -104,22 +105,35 @@
   }
 
   // Counts follow the draft itself, so choices update before anything is applied. A half-typed or
-  // contradictory range keeps the last valid counts.
+  // contradictory range keeps counting the last valid draft.
   let validDraft = $derived(sleepFiltersSchema.safeParse(candidate()).data);
-  let countParams = $derived(validDraft && optionsParams(query, validDraft, standalone));
+  let countedDraft = $state.raw<SleepFilters>({});
+  $effect(() => {
+    if (validDraft) countedDraft = validDraft;
+  });
+  let countParams = $derived(optionsParams(query, countedDraft, standalone));
+  let countKey = $derived(JSON.stringify([countParams, refresh, retry]));
+  /** The request that produced `options`: anything else on screen is out of date. */
+  let optionsKey = $state('');
+  let counting = $derived(active && optionsKey !== countKey && !optionsFailed);
   $effect(() => {
     const params = countParams;
-    refresh;
-    if (!active || !params) return;
+    const key = countKey;
+    if (!active || untrack(() => optionsKey) === key) return;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
         const result = await api.options(params, controller.signal);
         if (controller.signal.aborted) return;
         options = result;
+        optionsKey = key;
         optionsFailed = false;
       } catch {
-        if (!controller.signal.aborted) optionsFailed = true;
+        if (controller.signal.aborted) return;
+        // Choices from another selection would be wrong: only the selected ones stay, removable.
+        options = null;
+        optionsKey = '';
+        optionsFailed = true;
       }
     }, 80);
     return () => {
@@ -293,7 +307,9 @@
           <p class="hint">
             {options
               ? `No ${title.toLowerCase()} recorded on the nights left.`
-              : 'Counting nights…'}
+              : optionsFailed
+                ? 'Choices are unavailable.'
+                : 'Counting nights…'}
           </p>
         {/each}
       </fieldset>
@@ -329,7 +345,9 @@
             <p class="hint">
               {options
                 ? `No ${title.toLowerCase()} recorded on the nights left.`
-                : 'Counting nights…'}
+                : optionsFailed
+                  ? 'Choices are unavailable.'
+                  : 'Counting nights…'}
             </p>
           {/each}
         </fieldset>
@@ -344,6 +362,8 @@
 
 <form
   class="filter-editor"
+  class:counting
+  aria-busy={counting}
   bind:this={form}
   onsubmit={apply}
   aria-label="Sleep conditions"
@@ -551,10 +571,16 @@
     </div>
   {/if}
   <div class="actions">
+    {#if optionsFailed}
+      <div class="count-error" role="alert">
+        <p>Choices and nights could not be counted.</p>
+        <button class="text-button" type="button" onclick={() => (retry += 1)}>Count again</button>
+      </div>
+    {/if}
     <button class="btn-fill" type="submit">Apply filters</button>
     <button class="btn-plain" type="button" onclick={reset}>Reset filters</button>
     <span role="status" class="hint"
-      >{#if notice}{notice}{:else if optionsFailed}Counts could not be updated.{:else if options && validDraft}{options.matching.toLocaleString(
+      >{#if notice}{notice}{:else if options && validDraft}{options.matching.toLocaleString(
           'en-US',
         )}
         {options.matching === 1 ? 'night matches' : 'nights match'}{/if}</span
@@ -583,6 +609,18 @@
     color: var(--ink-2);
     font-size: 12px;
     font-weight: 400;
+  }
+  /* Counts of the previous selection stay in place for an instant, so the list does not jump. */
+  .counting :is(.option-count, .actions .hint) {
+    opacity: 0.45;
+  }
+  .count-error {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    flex-basis: 100%;
+    gap: 4px 12px;
+    color: var(--danger);
   }
   .count {
     margin-left: 6px;
