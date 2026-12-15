@@ -78,8 +78,22 @@ test('imports nights and keeps them and the theme after a restart', async () => 
   // A clean shutdown checkpoints and removes the write-ahead log.
   expect(existsSync(join(userData, 'sleep.sqlite-wal'))).toBe(false);
 
+  // With nights stored, the application opens on the first chart and never shows the import screen,
+  // not even while loading.
   const second = await launch();
+  await second.page.addInitScript(() => {
+    new MutationObserver(() => {
+      if (document.querySelector('.welcome')) document.documentElement.dataset.sawWelcome = 'yes';
+    }).observe(document, { childList: true, subtree: true });
+  });
+  await second.page.reload();
   await expect(second.page.locator('.results-status')).toHaveText('35 nights');
+  await expect(second.page.getByRole('link', { name: 'Overview', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  await expect(second.page.locator('.welcome')).toHaveCount(0);
+  await expect(second.page.locator('html')).not.toHaveAttribute('data-saw-welcome');
   await expect(second.page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await second.app.close();
 });
