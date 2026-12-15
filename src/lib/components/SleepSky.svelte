@@ -92,12 +92,24 @@
 
   function nearest(event: PointerEvent | MouseEvent): string | null {
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    const target = event.clientX - box.left + left;
-    let best: (typeof nights)[number] | undefined;
-    for (const night of nights)
-      if (!best || Math.abs(x(night.time) - target) <= Math.abs(x(best.time) - target))
-        best = night;
-    return best?.id ?? null;
+    const targetX = event.clientX - box.left + left;
+    const targetY = event.clientY - box.top + top;
+    let best: string | null = null;
+    let across = Infinity;
+    let along = Infinity;
+    for (const night of nights) {
+      const dx = Math.abs(x(night.time) - targetX);
+      if (dx > across) continue;
+      // Sessions with the same wake date share a column: the bar under the pointer wins.
+      const shape = bar(night.span);
+      const dy = Math.max(shape.y - targetY, targetY - shape.y - shape.height, 0);
+      if (dx < across || dy <= along) {
+        best = night.id;
+        across = dx;
+        along = dy;
+      }
+    }
+    return best;
   }
 
   function keydown(event: KeyboardEvent) {
