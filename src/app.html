@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" type="image/svg+xml" href="%sveltekit.assets%/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f8f7f3" />
+    <script>
+      // Run before styles load. Keep the key and resolution rules in sync with lib/theme.ts.
+      (() => {
+        let preference = 'system';
+        try {
+          const stored = localStorage.getItem('sleep-cycle-reader:theme');
+          if (stored === 'light' || stored === 'dark') preference = stored;
+        } catch {
+          // Storage can be disabled; system preference still works.
+        }
+        const prefersDark =
+          typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches;
+        const theme = preference === 'system' ? (prefersDark ? 'dark' : 'light') : preference;
+        document.documentElement.dataset.theme = theme;
+        document.documentElement.style.colorScheme = theme;
+        document.querySelector('meta[name="theme-color"]').content =
+          theme === 'dark' ? '#19171e' : '#f8f7f3';
+      })();
+    </script>
+    %sveltekit.head%
+  </head>
+  <body data-sveltekit-preload-data="hover">
+    <div style="display: contents">%sveltekit.body%</div>
+  </body>
+</html>

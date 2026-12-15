@@ -1,0 +1,746 @@
+<script lang="ts">
+  import { untrack } from 'svelte';
+  import {
+    numericMetricKeys,
+    numericMetrics,
+    sleepFiltersSchema,
+    type FacetOption,
+    type FilterOptions,
+    type NumericMetric,
+    type SleepFilters,
+  } from '#lib/filters';
+
+  let {
+    value,
+    onchange,
+    options,
+    idPrefix,
+    includeDates = false,
+  }: {
+    value: SleepFilters;
+    onchange: (filters: SleepFilters) => void;
+    options: FilterOptions;
+    idPrefix: string;
+    includeDates?: boolean;
+  } = $props();
+
+  type RangeDraft = { min: string; max: string; presence: '' | 'recorded' | 'missing' };
+  type FacetKey = 'notes' | 'cities' | 'weather';
+  type ExcludedKey = 'excludedNotes' | 'excludedCities' | 'excludedWeather';
+  type PresenceKey = 'notesPresence' | 'cityPresence' | 'weatherPresence';
+  let draft = $state<SleepFilters>({});
+  let ranges = $state<Partial<Record<NumericMetric, RangeDraft>>>({});
+  let errors = $state<string[]>([]);
+  let notice = $state('');
+  let nativeReset = $state(0);
+  let form: HTMLFormElement;
+  const weekdays = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  let activeMetrics = $derived(numericMetricKeys.filter((key) => ranges[key]));
+  let ruleCount = $derived(
+    Object.entries(draft).filter(
+      ([key, value]) =>
+        key !== 'ranges' &&
+        key !== 'noteMode' &&
+        (Array.isArray(value) ? value.length > 0 : !!value),
+    ).length + activeMetrics.length,
+  );
+
+  // Only incoming props are dependencies: editing the local draft must not rehydrate it.
+  $effect(() => {
+    const incoming = JSON.stringify(value);
+    untrack(() => {
+      // Recreate native editors even when an incomplete value still reads as ''.
+      nativeReset += 1;
+      draft = JSON.parse(incoming);
+      ranges = {};
+      for (const key of numericMetricKeys) {
+        const range = draft.ranges?.[key];
+        if (!range) continue;
+        const scale = numericMetrics[key].scale;
+        ranges[key] = {
+          min: range.min === undefined ? '' : String(range.min / scale),
+          max: range.max === undefined ? '' : String(range.max / scale),
+          presence: range.presence ?? '',
+        };
+      }
+      errors = [];
+      notice = '';
+    });
+  });
+
+  function setField<K extends keyof SleepFilters>(key: K, value: SleepFilters[K] | '') {
+    if (value === '' || value === undefined || (Array.isArray(value) && !value.length)) {
+      delete draft[key];
+    } else {
+      draft[key] = value as SleepFilters[K];
+    }
+    notice = '';
+  }
+
+  function toggle(key: FacetKey | ExcludedKey, value: string, checked: boolean) {
+    const values = draft[key] ?? [];
+    setField(
+      key,
+      checked ? [...new Set([...values, value])] : values.filter((item) => item !== value),
+    );
+  }
+
+  function facetChoices(choices: FacetOption[], key: FacetKey, excluded: ExcludedKey) {
+    const result: { value: string; label: string; count: number | null }[] = [...choices];
+    for (const selected of [...(draft[key] ?? []), ...(draft[excluded] ?? [])]) {
+      if (!result.some((choice) => choice.value === selected)) {
+        result.push({ value: selected, label: selected, count: null });
+      }
+    }
+    return result;
+  }
+
+  function toggleWeekday(day: number, checked: boolean) {
+    const days = draft.weekdays ?? [];
+    setField(
+      'weekdays',
+      checked ? [...new Set([...days, day])].sort() : days.filter((item) => item !== day),
+    );
+  }
+
+  function addMeasurement(event: Event) {
+    const select = event.currentTarget as HTMLSelectElement;
+    const key = select.value as NumericMetric;
+    if (numericMetricKeys.includes(key)) ranges[key] = { min: '', max: '', presence: '' };
+    select.value = '';
+    notice = '';
+  }
+
+  function apply(event: SubmitEvent) {
+    event.preventDefault();
+    const invalidControls = Array.from(
+      form.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select'),
+    ).filter((control) => control.willValidate && !control.validity.valid);
+    if (invalidControls.length) {
+      errors = invalidControls.map((control) => {
+        const legend = control
+          .closest('fieldset')
+          ?.querySelector(':scope > legend')
+          ?.textContent?.trim();
+        const label = control.labels?.[0]?.textContent?.trim() || 'Filter';
+        for (let parent = control.parentElement; parent; parent = parent.parentElement) {
+          if (parent instanceof HTMLDetailsElement) parent.open = true;
+        }
+        return `${legend ? `${legend}: ` : ''}${label}: ${control.validationMessage}`;
+      });
+      notice = '';
+      form.reportValidity();
+      return;
+    }
+    const candidate: SleepFilters = JSON.parse(JSON.stringify(draft));
+    delete candidate.ranges;
+    for (const key of activeMetrics) {
+      const range = ranges[key]!;
+      const scale = numericMetrics[key].scale;
+      const rule = {
+        ...(range.presence ? { presence: range.presence } : {}),
+        ...(range.presence !== 'missing' && range.min !== ''
+          ? { min: Number(range.min) * scale }
+          : {}),
+        ...(range.presence !== 'missing' && range.max !== ''
+          ? { max: Number(range.max) * scale }
+          : {}),
+      };
+      if (Object.keys(rule).length) (candidate.ranges ??= {})[key] = rule;
+    }
+    if (!candidate.notes?.length) delete candidate.noteMode;
+    const result = sleepFiltersSchema.safeParse(candidate);
+    if (!result.success) {
+      errors = result.error.issues.map((issue) => {
+        const metric = issue.path[0] === 'ranges' ? (issue.path[1] as NumericMetric) : undefined;
+        const label =
+          metric && numericMetrics[metric] ? numericMetrics[metric].label : issue.path.join(' / ');
+        return `${label ? `${label}: ` : ''}${issue.message}`;
+      });
+      notice = '';
+      return;
+    }
+    errors = [];
+    onchange(result.data);
+    notice = 'Filters applied.';
+  }
+
+  function reset() {
+    nativeReset += 1;
+    draft = {};
+    ranges = {};
+    errors = [];
+    onchange({});
+    notice = 'Filters reset.';
+  }
+</script>
+
+{#snippet facet(
+  key: FacetKey,
+  excluded: ExcludedKey,
+  presence: PresenceKey,
+  title: string,
+  choices: FacetOption[],
+)}
+  {@const available = facetChoices(choices, key, excluded)}
+  <details class="disclosure">
+    <summary>
+      {title}
+      <span class="count"
+        >{draft[key]?.length ?? 0} selected · {draft[excluded]?.length ?? 0} excluded</span
+      >
+    </summary>
+    <fieldset class="facet">
+      <legend class="sr-only">{title} conditions</legend>
+      <div class="facet-controls">
+        <label for={`${idPrefix}-${key}-presence`}>Recording</label>
+        <select
+          id={`${idPrefix}-${key}-presence`}
+          value={draft[presence] ?? ''}
+          onchange={(event) =>
+            setField(presence, event.currentTarget.value as SleepFilters[PresenceKey])}
+        >
+          <option value="">Any recording status</option>
+          <option value="recorded">Recorded only</option>
+          <option value="missing">Missing only</option>
+        </select>
+        {#if key === 'notes'}
+          <label for={`${idPrefix}-note-mode`}>Match selected tags</label>
+          <select
+            id={`${idPrefix}-note-mode`}
+            value={draft.noteMode ?? 'any'}
+            onchange={(event) => setField('noteMode', event.currentTarget.value as 'any' | 'all')}
+          >
+            <option value="any">Any selected tag</option>
+            <option value="all">All selected tags</option>
+          </select>
+        {:else}
+          <span class="hint"
+            >Match any selected {key === 'cities' ? 'city' : 'weather condition'}.</span
+          >
+        {/if}
+      </div>
+      <fieldset class="choices" aria-describedby={`${idPrefix}-${key}-counts`}>
+        <legend>Include {title.toLowerCase()}</legend>
+        {#each available as option, index (option.value)}
+          <label
+            class="chip"
+            class:selected={draft[key]?.includes(option.value)}
+            for={`${idPrefix}-${key}-${index}`}
+          >
+            <input
+              id={`${idPrefix}-${key}-${index}`}
+              type="checkbox"
+              checked={draft[key]?.includes(option.value) ?? false}
+              onchange={(event) => toggle(key, option.value, event.currentTarget.checked)}
+            />
+            <span>{option.label}</span>
+            {#if option.count !== null}<span
+                class="option-count"
+                aria-label={`${option.count} nights`}>{option.count.toLocaleString('en-US')}</span
+              >{/if}
+          </label>
+        {:else}
+          <p class="hint">No recorded {title.toLowerCase()} available.</p>
+        {/each}
+      </fieldset>
+      <p id={`${idPrefix}-${key}-counts`} class="hint">
+        Counts describe available nights, not a preview of unapplied rules. No selection means no
+        restriction.
+      </p>
+      <details class="advanced">
+        <summary
+          >Exclude {title.toLowerCase()}
+          <span class="count">{draft[excluded]?.length ?? 0}</span></summary
+        >
+        <fieldset class="choices">
+          <legend class="sr-only">Exclude {title.toLowerCase()}</legend>
+          {#each available as option, index (option.value)}
+            <label
+              class="chip"
+              class:selected={draft[excluded]?.includes(option.value)}
+              for={`${idPrefix}-${excluded}-${index}`}
+            >
+              <input
+                id={`${idPrefix}-${excluded}-${index}`}
+                type="checkbox"
+                checked={draft[excluded]?.includes(option.value) ?? false}
+                onchange={(event) => toggle(excluded, option.value, event.currentTarget.checked)}
+              />
+              <span>{option.label}</span>
+              {#if option.count !== null}<span
+                  class="option-count"
+                  aria-label={`${option.count} nights`}>{option.count.toLocaleString('en-US')}</span
+                >{/if}
+            </label>
+          {:else}
+            <p class="hint">No recorded values to exclude.</p>
+          {/each}
+        </fieldset>
+        <p class="hint">
+          Nights matching any excluded value are removed. Including and excluding the same value can
+          leave no matching nights.
+        </p>
+      </details>
+    </fieldset>
+  </details>
+{/snippet}
+
+<form
+  class="filter-editor"
+  bind:this={form}
+  onsubmit={apply}
+  aria-label="Sleep conditions"
+  novalidate
+>
+  <div class="editor-intro">
+    <span>{ruleCount} {ruleCount === 1 ? 'draft rule' : 'draft rules'}</span>
+    <span class="hint">Changes take effect only when applied. Rules intersect.</span>
+  </div>
+  {#if includeDates}
+    <fieldset class="date-fields">
+      <legend>Cohort wake dates</legend>
+      <label for={`${idPrefix}-from`}
+        >From (inclusive){#key nativeReset}<input
+            id={`${idPrefix}-from`}
+            type="date"
+            value={draft.from ?? ''}
+            onchange={(event) => setField('from', event.currentTarget.value)}
+          />{/key}</label
+      >
+      <label for={`${idPrefix}-to`}
+        >Through (inclusive){#key nativeReset}<input
+            id={`${idPrefix}-to`}
+            type="date"
+            value={draft.to ?? ''}
+            onchange={(event) => setField('to', event.currentTarget.value)}
+          />{/key}</label
+      >
+    </fieldset>
+  {/if}
+  <div class="context-grid">
+    {@render facet('notes', 'excludedNotes', 'notesPresence', 'Notes', options.notes)}
+    {@render facet('cities', 'excludedCities', 'cityPresence', 'Cities', options.cities)}
+    {@render facet('weather', 'excludedWeather', 'weatherPresence', 'Weather', options.weather)}
+  </div>
+  <details class="disclosure">
+    <summary
+      >Schedule & snoring <span class="count"
+        >{draft.weekdays?.length ?? 0} weekdays · {draft.snoring
+          ? 'snoring rule'
+          : 'any snoring status'}</span
+      ></summary
+    >
+    <div class="schedule">
+      <fieldset class="choices weekday-choices">
+        <legend>Wake weekday</legend>
+        {#each weekdays as day, index}
+          <label
+            class="chip"
+            class:selected={draft.weekdays?.includes(index)}
+            for={`${idPrefix}-weekday-${index}`}
+          >
+            <input
+              id={`${idPrefix}-weekday-${index}`}
+              type="checkbox"
+              checked={draft.weekdays?.includes(index) ?? false}
+              onchange={(event) => toggleWeekday(index, event.currentTarget.checked)}
+            />
+            <span>{day}</span>
+          </label>
+        {/each}
+      </fieldset>
+      <label for={`${idPrefix}-snoring`}
+        >Snoring detected
+        <select
+          id={`${idPrefix}-snoring`}
+          value={draft.snoring ?? ''}
+          onchange={(event) =>
+            setField('snoring', event.currentTarget.value as SleepFilters['snoring'])}
+        >
+          <option value="">Any</option><option value="yes">Yes</option><option value="no">No</option
+          >
+        </select>
+      </label>
+      <div class="time-grid" aria-describedby={`${idPrefix}-time-help`}>
+        {#each [{ label: 'Bedtime', from: 'bedtimeFrom', to: 'bedtimeTo' }, { label: 'Wake time', from: 'wakeTimeFrom', to: 'wakeTimeTo' }] as window}
+          <fieldset class="time-window">
+            <legend>{window.label} window</legend>
+            <label for={`${idPrefix}-${window.from}`}
+              >From
+              {#key nativeReset}<input
+                  id={`${idPrefix}-${window.from}`}
+                  type="time"
+                  value={draft[window.from as 'bedtimeFrom'] ?? ''}
+                  onchange={(event) =>
+                    setField(window.from as 'bedtimeFrom', event.currentTarget.value)}
+                />{/key}
+            </label>
+            <label for={`${idPrefix}-${window.to}`}
+              >Through
+              {#key nativeReset}<input
+                  id={`${idPrefix}-${window.to}`}
+                  type="time"
+                  value={draft[window.to as 'bedtimeTo'] ?? ''}
+                  onchange={(event) =>
+                    setField(window.to as 'bedtimeTo', event.currentTarget.value)}
+                />{/key}
+            </label>
+          </fieldset>
+        {/each}
+      </div>
+      <p class="hint" id={`${idPrefix}-time-help`}>
+        Time bounds are inclusive and use exported local clock times. A window such as 22:00–02:00
+        wraps across midnight. Either bound may be left blank.
+      </p>
+    </div>
+  </details>
+  <details class="disclosure" open={activeMetrics.length > 0}>
+    <summary>Measurements <span class="count">{activeMetrics.length} rules</span></summary>
+    <div class="measurements">
+      <p class="hint" id={`${idPrefix}-range-help`}>
+        Bounds are inclusive, in the displayed units. A bounded range requires a recorded value;
+        missing is not zero. Leave bounds blank for presence-only rules.
+      </p>
+      {#each activeMetrics as key (key)}
+        {@const metadata = numericMetrics[key]}
+        {@const range = ranges[key]!}
+        <fieldset class="measurement" aria-describedby={`${idPrefix}-range-help`}>
+          <legend>{metadata.label} <span class="hint">({metadata.unit})</span></legend>
+          <div class="range-row">
+            <label for={`${idPrefix}-${key}-presence`}
+              >Recording
+              <select id={`${idPrefix}-${key}-presence`} bind:value={range.presence}>
+                <option value="">Any</option><option value="recorded">Recorded only</option><option
+                  value="missing">Missing only</option
+                >
+              </select>
+            </label>
+            <label for={`${idPrefix}-${key}-min`}
+              >Minimum ({metadata.unit})
+              {#key nativeReset}<input
+                  id={`${idPrefix}-${key}-min`}
+                  type="number"
+                  step="any"
+                  min={metadata.min / metadata.scale}
+                  max={'max' in metadata ? metadata.max / metadata.scale : undefined}
+                  disabled={range.presence === 'missing'}
+                  value={range.min}
+                  oninput={(event) => {
+                    range.min = event.currentTarget.value;
+                    notice = '';
+                  }}
+                />{/key}
+            </label>
+            <label for={`${idPrefix}-${key}-max`}
+              >Maximum ({metadata.unit})
+              {#key nativeReset}<input
+                  id={`${idPrefix}-${key}-max`}
+                  type="number"
+                  step="any"
+                  min={metadata.min / metadata.scale}
+                  max={'max' in metadata ? metadata.max / metadata.scale : undefined}
+                  disabled={range.presence === 'missing'}
+                  value={range.max}
+                  oninput={(event) => {
+                    range.max = event.currentTarget.value;
+                    notice = '';
+                  }}
+                />{/key}
+            </label>
+            <button
+              class="remove"
+              type="button"
+              aria-label={`Remove ${metadata.label} rule`}
+              onclick={() => {
+                delete ranges[key];
+                notice = '';
+              }}>Remove</button
+            >
+          </div>
+        </fieldset>
+      {/each}
+      <label class="add-measurement" for={`${idPrefix}-add-measurement`}
+        >Add measurement rule
+        <select id={`${idPrefix}-add-measurement`} onchange={addMeasurement}>
+          <option value="">Choose a measurement…</option>
+          {#each numericMetricKeys.filter((key) => !ranges[key]) as key}
+            <option value={key}>{numericMetrics[key].label} ({numericMetrics[key].unit})</option>
+          {/each}
+        </select>
+      </label>
+    </div>
+  </details>
+  {#if errors.length}
+    <div class="validation" role="alert">
+      <strong>Check the filter rules before applying.</strong>
+      <ul>
+        {#each errors as error}<li>{error}</li>{/each}
+      </ul>
+    </div>
+  {/if}
+  <div class="actions">
+    <button class="apply" type="submit">Apply filters</button>
+    <button type="button" onclick={reset}>Reset filters</button>
+    <span role="status" class="hint">{notice}</span>
+  </div>
+</form>
+
+<style>
+  .filter-editor {
+    container-type: inline-size;
+    color: var(--ink);
+    font-size: 0.8125rem;
+  }
+  .filter-editor *,
+  .filter-editor *::before,
+  .filter-editor *::after {
+    box-sizing: border-box;
+  }
+  .editor-intro,
+  .actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 0.65rem 1rem;
+  }
+  .editor-intro {
+    justify-content: space-between;
+    margin-bottom: 0.85rem;
+    font-weight: 600;
+  }
+  .hint,
+  .count,
+  .option-count {
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+  .hint {
+    line-height: 1.6;
+  }
+  .count {
+    margin-left: 0.5rem;
+  }
+  fieldset {
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+    border: 0;
+  }
+  legend {
+    color: var(--ink);
+    font-weight: 600;
+    padding: 0;
+    margin-bottom: 0.6rem;
+  }
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    color: var(--ink);
+    font-size: 0.75rem;
+  }
+  input:not([type='checkbox']),
+  select {
+    width: 100%;
+    min-width: 0;
+    min-height: 2.4rem;
+    padding: 0.45rem 0.65rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+  }
+  input:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  input[type='checkbox'] {
+    accent-color: var(--violet);
+    width: 1rem;
+    height: 1rem;
+    flex: none;
+    margin: 0;
+  }
+  button {
+    min-height: 2.4rem;
+    padding: 0.45rem 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  button:hover {
+    background: var(--surface-hover);
+  }
+  :is(input, select, button, summary):focus-visible {
+    outline: 2px solid var(--violet);
+    outline-offset: 3px;
+  }
+  .apply {
+    color: var(--ink);
+    background: var(--accent-soft);
+    border-color: var(--violet);
+  }
+  .disclosure {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 0.65rem;
+    margin-bottom: 0.65rem;
+    min-width: 0;
+  }
+  summary {
+    padding: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    overflow-wrap: anywhere;
+  }
+  .facet,
+  .schedule,
+  .measurements {
+    padding: 0 0.8rem 0.8rem;
+  }
+  .facet-controls {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.9rem;
+  }
+  .facet-controls .hint {
+    grid-column: 1 / -1;
+  }
+  .choices {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    max-height: 15rem;
+    overflow: auto;
+    padding: 0.2rem 0.2rem 0.6rem;
+  }
+  .choices legend {
+    float: left;
+    width: 100%;
+    margin-bottom: 0.5rem;
+  }
+  .chip {
+    display: inline-flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.45rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    background: var(--surface-alt);
+    cursor: pointer;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+  .chip.selected {
+    background: var(--accent-soft);
+    border-color: var(--violet);
+  }
+  .option-count {
+    font-variant-numeric: tabular-nums;
+  }
+  .advanced {
+    margin-top: 0.75rem;
+    border-top: 1px solid var(--border);
+  }
+  .advanced summary {
+    padding-left: 0;
+    font-size: 0.75rem;
+  }
+  .schedule {
+    display: grid;
+    gap: 0.75rem;
+  }
+  .time-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1rem;
+  }
+  .time-window,
+  .date-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.65rem;
+  }
+  .date-fields {
+    margin-bottom: 1rem;
+  }
+  .measurement {
+    padding: 0.75rem;
+    margin: 0.85rem 0;
+    border: 1px solid var(--border);
+    border-radius: 0.6rem;
+    background: var(--surface-alt);
+  }
+  .measurement legend {
+    padding: 0 0.3rem;
+    margin: 0;
+  }
+  .range-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr)) auto;
+    align-items: end;
+    gap: 0.65rem;
+  }
+  .remove {
+    font-size: 0.75rem;
+    font-weight: 400;
+  }
+  .add-measurement {
+    max-width: 25rem;
+  }
+  .actions {
+    padding-top: 0.4rem;
+  }
+  .validation {
+    border: 1px solid var(--violet);
+    background: var(--accent-soft);
+    padding: 0.8rem;
+    border-radius: 0.6rem;
+    margin-bottom: 0.65rem;
+  }
+  .validation ul {
+    margin: 0.5rem 0 0;
+    padding-left: 1.2rem;
+  }
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+  @container (min-width: 800px) {
+    .context-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.65rem;
+      align-items: start;
+    }
+  }
+  @container (max-width: 620px) {
+    .range-row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .time-grid {
+      grid-template-columns: 1fr;
+    }
+    .count {
+      display: block;
+      margin: 0.25rem 0 0 1rem;
+    }
+  }
+</style>

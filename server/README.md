@@ -1,0 +1,86 @@
+# Local backend
+
+Run `yarn` commands from the **repository root**. Migrations (`drizzle/`), the static
+frontend (`build/`) and the default database and CSV paths are resolved from the project
+directory containing `server/` or `dist/`, so `node /path/to/dist/index.js` works from any
+working directory. Keep the committed `drizzle/` directory next to `dist/` in a deployment.
+Explicit relative `DATABASE_PATH` and `SLEEP_CSV_PATH` values follow the working directory.
+Generate schema changes with `yarn db:generate`; startup applies committed migrations
+using Drizzle's better-sqlite3 migrator. SQLite uses WAL and is closed with Fastify.
+
+`createApp({ databasePath, csvPath?, staticDir?, logger?, appPort? })` in `server/app.ts`
+returns a ready Fastify instance for `inject()`. It does not import anything unless
+`csvPath` is explicitly provided. `databasePath` defaults to the project's `data/sleep.sqlite`;
+`:memory:` is useful for tests. Call `app.close()` to release the database.
+
+The executable reads `PORT` (default `3210`), `DATABASE_PATH`, and `SLEEP_CSV_PATH`.
+When `SLEEP_CSV_PATH` is unset, it imports the root `My complete sleep data.csv` only
+if present. Set `SLEEP_CSV_PATH=''` to disable startup import, even if that file exists.
+A nonempty value selects an explicit CSV path; an invalid/missing file is a startup error.
+Whitespace-only paths are invalid. It serves
+`build/` if `build/index.html` exists. `HOST`, if set, must be a loopback name/address;
+the listener always binds IPv4 `127.0.0.1`. SIGINT and SIGTERM close the application.
+
+Requests require a loopback Host. Browser Origins must use a loopback host and port
+3210 (or configured `PORT`/`appPort`) or 5173; no CORS is enabled. Uploads additionally
+require `X-Requested-With: sleep-cycle-reader`, and exactly one multipart file, at
+most 16 MiB. CSV records are limited to 64 KiB. No request, CSV content, or file-path
+logging is enabled by default. API responses use `Cache-Control: no-store`.
+
+CSV imports require all 26 named columns (reordering and extra columns are allowed),
+validate every row, and insert atomically. IDs hash the original validated bedtime
+and wake-time pair. Existing IDs are skipped, never overwritten. Optional empty or
+em-dash fields become null (notes remain a string). Timestamp values are wall-clock
+strings, not UTC instants: stored duration values remain authoritative across DST.
+Rows with more time asleep than in bed are rejected. Timestamp order alone is not an
+error, because wall clocks can go backwards. Unfinished sessions (zero time in bed and a
+placeholder wake time not after bedtime) are validated but not stored; the import result
+counts them as `unfinished`, separately from `skipped` duplicates.
+Two-digit years are accepted only in wake-window fields and are expanded to 20YY.
+
+Dashboard summaries, trends and weekday groups use the full filtered set, not just
+the current page. Dates and weekdays use the wake date, weeks start Monday (day 0),
+nullable averages ignore missing values, and efficiency is total asleep / total in
+bed. The sleep goal is 28,800 seconds. The dataset range is always global. Pages
+clamp to the last available page (empty results are page 1 of 1); all sorts use ID as
+a deterministic tie-breaker, and missing values come last in both directions. Search matches literal, case-insensitive notes/city
+substrings, including literal `%`, `_`, and backslash.
+
+`GET /api/dashboard` accepts `conditions`, a JSON-serialized `SleepFilters` object
+from `src/lib/filters.ts`. Every condition is ANDed with the legacy date, quality
+and search filters. The dashboard's `options` always describes the entire imported
+dataset, independently of filters or pagination. Facet counts count nights, not tag
+occurrences. Tags split on colons (the Sleep Cycle export separator), semicolons,
+commas, pipes and newlines. Exact tag/city/weather matching uses NFKC, trimmed and
+collapsed whitespace, and lowercase; displayed labels retain source casing and raw
+notes are never rewritten. Excluding a tag means no matching _recorded_ tag, not
+evidence that the underlying condition was absent. Presence filters distinguish
+missing from recorded data explicitly.
+
+Numeric ranges use stored units (seconds for durations, Pa for pressure), inclusive
+bounds, and optional `recorded`/`missing` presence. Per-night efficiency is
+`100 * asleep / inBed`, missing when `inBed` is zero. Clock windows use wall-clock
+`HH:mm` values, include both endpoints, and wrap across midnight when the lower
+endpoint is later than the upper; one-sided windows do not wrap.
+
+`GET /api/compare` accepts the same global query plus `groupBy` (`note`, `city`,
+`weather`, `weekday`), `metric` (`quality`, `asleep`, `inBed`, `onset`, `regularity`,
+`snoring`, `efficiency`), `minNights` (default 1), and optional JSON-serialized `a`
+and `b` cohort filters. Defaults are grouping by note and measuring quality.
+Pagination and sort never restrict comparison input. Each group is compared with
+its disjoint complement inside the full globally filtered set; groups can overlap
+with each other when a night records multiple tags. `filter` and `inverseFilter`
+can select either side within that same global scope. The empty string group key
+represents missing notes/city/weather, with a presence filter and its inverse.
+Weekday keys are strings `0` through `6` (Monday first).
+
+Statistics expose total `count`, non-null `measuredCount`, mean and median. Empty
+measurements produce null statistics/deltas. Comparison efficiency averages
+per-night ratios, unlike the dashboard's weighted overall efficiency. `lowSample`
+is true if either the group or its complement has fewer than five measured nights;
+`minNights` instead thresholds the total group count. Cohorts A and B each intersect
+with all global conditions, including dates, rather than replacing them. Their
+overlap counts shared night IDs once and their delta is mean A minus mean B.
+Invalid JSON, unknown condition keys, reversed bounds or unsupported values return
+HTTP 400. Existing loopback/origin, no-store and error-handling protections apply
+to both endpoints.

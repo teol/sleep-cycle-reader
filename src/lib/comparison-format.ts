@@ -1,0 +1,68 @@
+import {
+  numericMetrics,
+  type ComparisonGroup,
+  type ComparisonMetric,
+  type GroupKey,
+  type SleepFilters,
+} from './filters.js';
+
+export interface ComparisonSettings {
+  groupBy: GroupKey;
+  metric: ComparisonMetric;
+  minNights: number;
+  a: SleepFilters;
+  b: SleepFilters;
+}
+
+const scopeKeys = ['from', 'to', 'minQuality', 'search', 'conditions'];
+
+/** Keep only the dashboard scope: journal paging and sorting must not trigger a new comparison. */
+export function comparisonParams(query: string, settings: ComparisonSettings): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of new URLSearchParams(query))
+    if (scopeKeys.includes(key)) params.set(key, value);
+  params.set('groupBy', settings.groupBy);
+  params.set('metric', settings.metric);
+  params.set('minNights', String(settings.minNights));
+  params.set('a', JSON.stringify(settings.a));
+  params.set('b', JSON.stringify(settings.b));
+  return params.toString();
+}
+
+const decimal = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
+const percentageMetrics = new Set<ComparisonMetric>(['quality', 'regularity', 'efficiency']);
+
+export function comparisonValue(metric: ComparisonMetric, value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return 'Not recorded';
+  const metadata = numericMetrics[metric];
+  const unit = percentageMetrics.has(metric) ? '%' : metadata.unit === 'hours' ? ' h' : ' min';
+  return `${decimal.format(value / metadata.scale)}${unit}`;
+}
+
+/** Deltas are arithmetic differences, not judgments about health or improvement. */
+export function comparisonDelta(metric: ComparisonMetric, value: number | null): string {
+  if (value === null || !Number.isFinite(value)) return 'Not available';
+  const amount = percentageMetrics.has(metric) ? value : value / 60;
+  const rounded = Number(amount.toFixed(2));
+  const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : '';
+  const arrow = rounded > 0 ? '↑ ' : rounded < 0 ? '↓ ' : '';
+  return `${arrow}${sign}${decimal.format(Math.abs(rounded))} ${percentageMetrics.has(metric) ? 'pp' : 'min'}`;
+}
+
+export type ComparisonSort = 'mean' | 'median' | 'delta' | 'count' | 'measuredCount';
+
+export function sortComparisonGroups(
+  groups: ComparisonGroup[],
+  sort: ComparisonSort,
+  direction: 'asc' | 'desc',
+): ComparisonGroup[] {
+  return [...groups].sort((a, b) => {
+    const left = a[sort];
+    const right = b[sort];
+    // Missing outcomes always follow measured values, regardless of direction.
+    if (left === null && right !== null) return 1;
+    if (right === null && left !== null) return -1;
+    const difference = left === null || right === null ? 0 : left - right;
+    return (direction === 'asc' ? difference : -difference) || a.label.localeCompare(b.label, 'en');
+  });
+}

@@ -1,0 +1,11 @@
+node_modules/
+.yarn/
+.svelte-kit/
+build/
+dist/
+yarn.lock
+data/
+**/*.csv
+coverage/
+playwright-report/
+test-results/
