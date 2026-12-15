@@ -102,6 +102,8 @@ test('import, explore, filter, sort and inspect nights on a local production bui
   await expect(dialog).toContainText('Read a book; no screens');
   await expect(dialog).toContainText('Quiet Harbor');
   await expect(dialog).toContainText('Time to fall asleep');
+  await expect(dialog).toContainText('1,010 hPa');
+  await expect(dialog).toContainText(/Alertness accuracy\s*95%/);
   await page.keyboard.press('Escape');
   await expect(dialog).not.toBeVisible();
 

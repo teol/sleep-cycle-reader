@@ -6,6 +6,7 @@ import {
   daysBefore,
   duration,
   numberLabel,
+  pressureLabel,
 } from '../src/lib/format.js';
 
 describe('wall-clock display helpers', () => {
@@ -30,6 +31,11 @@ describe('wall-clock display helpers', () => {
     expect(numberLabel(1234.56, ' lux', 1)).toBe('1,234.6 lux');
     expect(numberLabel(null)).toBe('Not recorded');
     expect(numberLabel(Infinity)).toBe('Not recorded');
+  });
+  it('displays stored pascals as hectopascals, keeping missing pressure distinct', () => {
+    expect(pressureLabel(101325)).toBe('1,013.3 hPa');
+    expect(pressureLabel(0)).toBe('0 hPa');
+    expect(pressureLabel(null)).toBe('Not recorded');
   });
   it('keeps source clock hours without time-zone conversion', () => {
     expect(clock('2024-01-08 00:05:00')).toBe('12:05 AM');

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { X, Moon, Sunrise, MapPin, StickyNote, Info } from 'lucide-svelte';
   import type { SleepNight } from '#lib/contracts';
-  import { clock, dateLabel, duration, numberLabel } from '#lib/format';
+  import { clock, dateLabel, duration, numberLabel, pressureLabel } from '#lib/format';
   let {
     night,
     loading,
@@ -34,13 +34,13 @@
           ['Steps', numberLabel(night.steps)],
           ['Temperature', numberLabel(night.temperature, ' °C', 1)],
           ['Weather', night.weather || 'Not recorded'],
-          ['Air pressure', numberLabel(night.pressure, ' Pa')],
+          ['Air pressure', pressureLabel(night.pressure)],
           ['Breathing disruptions', numberLabel(night.breathing, ' / hour', 1)],
           ['Ambient noise', numberLabel(night.noise, ' dB', 1)],
           ['Ambient light', numberLabel(night.light, ' lux', 1)],
           ['Alertness score', numberLabel(night.alertness, '', 2)],
           ['Reaction time', numberLabel(night.reactionTime, ' seconds', 3)],
-          ['Alertness accuracy', numberLabel(night.accuracy, '', 3)],
+          ['Alertness accuracy', numberLabel(night.accuracy, '%', 3)],
           ['Movements', numberLabel(night.movements, ' / hour', 1)],
         ]
       : [],

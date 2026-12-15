@@ -1,3 +1,5 @@
+import { numericMetrics } from './filters.js';
+
 const dayFormat = new Intl.DateTimeFormat('en-US', {
   month: 'short',
   day: 'numeric',
@@ -33,6 +35,11 @@ export function numberLabel(value: number | null | undefined, suffix = '', digit
   return value == null || !Number.isFinite(value)
     ? 'Not recorded'
     : `${value.toLocaleString('en-US', { maximumFractionDigits: digits })}${suffix}`;
+}
+
+/** Stored in Pa, displayed in hPa like the measurement filters. */
+export function pressureLabel(pascals: number | null): string {
+  return numberLabel(pascals === null ? null : pascals / numericMetrics.pressure.scale, ' hPa', 1);
 }
 
 export function clock(value: string): string {
