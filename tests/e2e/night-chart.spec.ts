@@ -51,3 +51,24 @@ test('a night and a nap on the same wake date can both be pointed at', async ({ 
   await sky.click({ position: { x, y: box.height / 2 } });
   await expect(page.getByRole('dialog')).toContainText('11:00 PM');
 });
+
+// Chromium has no window controls here: the CSS variables take the values Windows would give.
+test('the header stays clear of the Windows caption buttons at every width', async ({ page }) => {
+  const captions = 138;
+  await page.route('**/*.css', async (route) => {
+    const response = await route.fetch();
+    const body = (await response.text())
+      .replace(/env\(titlebar-area-x,[^)]*\)/g, '0px')
+      .replace(/env\(titlebar-area-width,[^)]*\)/g, `calc(100vw - ${captions}px)`);
+    await route.fulfill({ response, body });
+  });
+  await page.goto('/');
+  await importSamples(page);
+  for (const width of [380, 460, 760, 761, 860, 861, 1280]) {
+    await page.setViewportSize({ width, height: 800 });
+    const button = (await page.getByRole('button', { name: 'Import', exact: true }).boundingBox())!;
+    expect(button.x + button.width, `${width}px`).toBeLessThanOrEqual(width - captions);
+    const search = (await page.getByLabel('Search sleep notes or city').boundingBox())!;
+    expect(search.width, `${width}px`).toBeGreaterThan(80);
+  }
+});

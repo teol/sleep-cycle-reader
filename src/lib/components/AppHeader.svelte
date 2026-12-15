@@ -101,10 +101,8 @@
     height: var(--header);
     /* Window Controls Overlay: stay clear of the traffic lights or the Windows caption buttons. */
     padding-left: max(var(--gutter), calc(env(titlebar-area-x, 0px) + 14px));
-    padding-right: max(
-      16px,
-      calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw) + 12px)
-    );
+    --captions: calc(100vw - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100vw));
+    padding-right: max(16px, calc(var(--captions) + 12px));
     background: var(--paper);
     user-select: none;
     -webkit-app-region: drag;
@@ -181,6 +179,12 @@
       display: none;
     }
   }
+  /* Just before that, caption buttons would leave no room to type in the search field. */
+  @media (min-width: 761px) and (max-width: 860px) {
+    nav a > :global(svg) {
+      display: none;
+    }
+  }
   /* Narrow windows move the views to the bottom edge, within reach of a thumb. */
   @media (max-width: 760px) {
     nav {
@@ -204,7 +208,7 @@
     }
     .bar {
       gap: 8px;
-      padding-right: 10px;
+      padding-right: max(10px, calc(var(--captions) + 8px));
     }
     .search {
       flex: 1;
