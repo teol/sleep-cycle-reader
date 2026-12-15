@@ -89,19 +89,31 @@ function showWindow() {
 
 type Command = 'import' | 'search' | 'overview' | 'journal' | 'trends' | 'compare';
 
+/** On macOS the menu outlives the window, so the page may still have to load. */
+async function sendCommand(window: BrowserWindow, name: Command) {
+  await window.webContents.executeJavaScript(
+    `new Promise((resolve) => {
+      if ('ready' in document.documentElement.dataset) resolve();
+      else window.addEventListener('app-ready', () => resolve(), { once: true });
+    })`,
+  );
+  // A file chooser only opens in response to a user gesture, which the menu click is. The gesture
+  // expires quickly, so it is given only now.
+  await window.webContents.executeJavaScript(
+    `window.dispatchEvent(new CustomEvent('app-command', { detail: ${JSON.stringify(name)} })); undefined`,
+    true,
+  );
+}
+
 /** Menu commands reach the sandboxed page as a DOM event, handled in src/routes/+page.svelte. */
 function command(label: string, accelerator: string, name: Command): MenuItemConstructorOptions {
   return {
     label,
     accelerator,
     click: () => {
-      if (!mainWindow) return createWindow();
       showWindow();
-      // A file chooser only opens in response to a user gesture, which the menu click is.
-      void mainWindow.webContents.executeJavaScript(
-        `window.dispatchEvent(new CustomEvent('app-command', { detail: ${JSON.stringify(name)} })); undefined`,
-        true,
-      );
+      // The window may close before the page is ready: the command then has nowhere to go.
+      if (mainWindow) sendCommand(mainWindow, name).catch(() => {});
     },
   };
 }

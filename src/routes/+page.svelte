@@ -314,6 +314,14 @@
 
   onMount(() => {
     const requested = views.find((item) => `#${item.id}` === location.hash);
+  // Tells the desktop menu that commands can be handled: the views and the search field only exist
+  // once the first answer has arrived.
+  $effect(() => {
+    if (loading || 'ready' in document.documentElement.dataset) return;
+    document.documentElement.dataset.ready = '';
+    window.dispatchEvent(new Event('app-ready'));
+  });
+
     if (requested) {
       opened[requested.id] = true;
       view = requested.id;
