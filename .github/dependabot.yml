@@ -15,6 +15,9 @@ updates:
       # Keep Node.js types compatible with the minimum supported runtime.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # SvelteKit and svelte-check support TypeScript 6 or 7.1+, but not 7.0.
+      - dependency-name: typescript
+        versions: ['7.0.x']
     groups:
       security:
         applies-to: security-updates
