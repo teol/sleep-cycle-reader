@@ -70,4 +70,21 @@ describe('night chart geometry', () => {
     const times = ['2024-01-01', '2024-01-02', '2024-03-01'].map(noon);
     expect(rollingMean(times, [2, 4, 9], 14)).toEqual([3, 3, 9]);
   });
+
+  it('covers exactly the stated number of days', () => {
+    const start = noon('2024-01-01');
+    const times = Array.from({ length: 46 }, (_, index) => start + index * 86_400_000);
+    // Distinct values at both ends of the window of January 15: the 8th is in, the 22nd is out.
+    const values = times.map((_, index) => (index === 7 ? 14 : index === 21 ? 1400 : 0));
+    const means = rollingMean(times, values, 14);
+    expect(means[14]).toBeCloseTo(1);
+    expect(means[15]).toBeCloseTo(100);
+    expect(
+      rollingMean(
+        times,
+        times.map(() => 5),
+        14,
+      ),
+    ).toEqual(times.map(() => 5));
+  });
 });

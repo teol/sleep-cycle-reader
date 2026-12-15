@@ -102,14 +102,17 @@ export function timeTicks(first: number, last: number, max: number): TimeTick[] 
   return [];
 }
 
-/** Centered on calendar days rather than rows, so gaps in the export do not stretch the window. */
+/**
+ * Centered on calendar days rather than rows, so gaps in the export do not stretch the window.
+ * Half open: both ends would make an even number of days one day too long.
+ */
 export function rollingMean(times: number[], values: number[], days: number): number[] {
   const reach = (days * DAY) / 2;
   let low = 0;
   let high = 0;
   let sum = 0;
   return times.map((time) => {
-    while (high < times.length && times[high] <= time + reach) sum += values[high++];
+    while (high < times.length && times[high] < time + reach) sum += values[high++];
     while (times[low] < time - reach) sum -= values[low++];
     return sum / (high - low);
   });
