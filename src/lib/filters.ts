@@ -19,7 +19,7 @@ export const numericMetrics = {
   reactionTime: { label: 'Reaction time', unit: 'seconds', scale: 1, min: 0 },
   accuracy: { label: 'Alertness accuracy', unit: '%', scale: 1, min: 0, max: 100 },
   movements: { label: 'Movements', unit: '/ hour', scale: 1, min: 0 },
-  efficiency: { label: 'Sleep efficiency', unit: '%', scale: 1, min: 0 },
+  efficiency: { label: 'Sleep efficiency', unit: '%', scale: 1, min: 0, max: 100 },
 } as const;
 export type NumericMetric = keyof typeof numericMetrics;
 export const numericMetricKeys = Object.keys(numericMetrics) as [NumericMetric, ...NumericMetric[]];

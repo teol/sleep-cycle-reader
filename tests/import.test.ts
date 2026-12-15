@@ -145,6 +145,35 @@ describe('Sleep Cycle CSV parser', () => {
     },
   );
 
+  it('rejects more time asleep than in bed, but accepts equal durations', () => {
+    const row = { 'Time in bed (seconds)': '28800' };
+    expect(() => parseSleepCsv(csv([{}, { ...row, 'Time asleep (seconds)': '28801' }]))).toThrow(
+      'Row 3, column "Time asleep (seconds)": expected no more than "Time in bed (seconds)"',
+    );
+    expect(parseSleepCsv(csv([{ ...row, 'Time asleep (seconds)': '28800' }]))).toHaveLength(1);
+  });
+
+  it('keeps wall-clock order anomalies, which exports legitimately contain', () => {
+    const unfinished = {
+      'Woke up': '1970-01-01 00:00:00',
+      'Time in bed (seconds)': '0',
+      'Time asleep (seconds)': '0',
+    };
+    // The clock goes back one hour during this nap and its wake window.
+    const autumnNap = {
+      'Went to bed': '2024-10-27 02:50:00',
+      'Woke up': '2024-10-27 02:20:00',
+      'Time in bed (seconds)': '1800',
+      'Time asleep (seconds)': '1500',
+      'Wake up window start': '24-10-27 02:55:00',
+      'Wake up window stop': '24-10-27 02:20:00',
+    };
+    expect(parseSleepCsv(csv([unfinished, autumnNap]))).toMatchObject([
+      { inBed: 0, asleep: 0 },
+      { inBed: 1800, asleep: 1500 },
+    ]);
+  });
+
   it('validates Gregorian leap years and preserves authoritative DST durations', () => {
     const [leap] = parseSleepCsv(
       csv([{ 'Went to bed': '2000-02-29 22:00:00', 'Woke up': '2000-03-01 07:00:00' }]),

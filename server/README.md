@@ -30,6 +30,8 @@ validate every row, and insert atomically. IDs hash the original validated bedti
 and wake-time pair. Existing IDs are skipped, never overwritten. Optional empty or
 em-dash fields become null (notes remain a string). Timestamp values are wall-clock
 strings, not UTC instants: stored duration values remain authoritative across DST.
+Rows with more time asleep than in bed are rejected. Timestamp order is not checked:
+unfinished sessions have a placeholder wake time, and wall clocks can go backwards.
 Two-digit years are accepted only in wake-window fields and are expanded to 20YY.
 
 Dashboard summaries, trends and weekday groups use the full filtered set, not just

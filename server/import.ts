@@ -153,14 +153,20 @@ export function parseSleepCsv(input: Buffer | string): SleepNight[] {
     const steps = number('Steps', 0, 1_000_000, true);
     if (steps !== null && !Number.isInteger(steps))
       invalid(row, 'Steps', 'expected a whole number');
+    const inBed = requiredNumber('Time in bed (seconds)', 0, 7 * 86400);
+    const asleep = requiredNumber('Time asleep (seconds)', 0, 7 * 86400);
+    if (asleep > inBed)
+      invalid(row, 'Time asleep (seconds)', 'expected no more than "Time in bed (seconds)"');
+    // Timestamp order is deliberately not checked: unfinished sessions carry a placeholder wake
+    // time, and wall clocks can go backwards across DST or travel. Durations are authoritative.
     return {
       id: createHash('sha256').update(`${bedtime}\n${wakeTime}`).digest('hex'),
       bedtime,
       wakeTime,
       date: wakeTime.slice(0, 10),
       quality: requiredNumber('Sleep Quality', 0, 100, true),
-      inBed: requiredNumber('Time in bed (seconds)', 0, 7 * 86400),
-      asleep: requiredNumber('Time asleep (seconds)', 0, 7 * 86400),
+      inBed,
+      asleep,
       onset: requiredNumber('Asleep after (seconds)', 0, 7 * 86400),
       regularity: number('Regularity', 0, 100, true, true),
       didSnore: snore === 'true',
