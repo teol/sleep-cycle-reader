@@ -252,7 +252,8 @@ TypeScript (for example, strings in `.ts` files), not tracked `.csv` files.
 
 Pull-request CI runs an immutable install, type checks, coverage tests, the production build, and
 formatting checks on Ubuntu with Node.js 22 and 24, plus Chromium
-desktop/mobile and Electron smoke tests on Node.js 22.
+desktop/mobile smoke tests on Node.js 22. It also packages the Linux application without building its
+installers, and runs the desktop smoke test on it.
 
 Every push to `main` runs the same checks, then packages and tests the application on macOS, Windows,
 and Linux. If all three succeed, the installers are published as a GitHub release. The version takes its
