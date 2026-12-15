@@ -7,6 +7,7 @@
 
   let {
     night,
+    date,
     loading,
     error,
     onclose,
@@ -15,6 +16,8 @@
     onnext,
   }: {
     night: SleepNight | null;
+    /** Names the requested night while it has no details, in particular after an error. */
+    date?: string;
     loading: boolean;
     error: string;
     onclose: () => void;
@@ -87,7 +90,7 @@
 <div class="panel" role="dialog" aria-labelledby="night-title">
   <header>
     <h2 id="night-title" tabindex="-1" bind:this={title}>
-      {night ? dateLabel(night.date, true) : 'Night details'}
+      {night || date ? dateLabel(night?.date ?? date ?? '', true) : 'Night details'}
     </h2>
     <button
       class="icon-button"

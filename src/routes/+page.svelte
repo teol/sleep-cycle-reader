@@ -240,8 +240,10 @@
       const night = await api.night(id, controller.signal);
       if (!controller.signal.aborted) detail = night;
     } catch (cause) {
-      if (!controller.signal.aborted)
-        detailError = cause instanceof Error ? cause.message : 'Could not open this night.';
+      if (controller.signal.aborted) return;
+      // Never leave the previous night above an error about this one.
+      detail = null;
+      detailError = cause instanceof Error ? cause.message : 'Could not open this night.';
     } finally {
       if (!controller.signal.aborted) detailLoading = false;
     }
@@ -312,8 +314,6 @@
     if (file) void importFile(file);
   }
 
-  onMount(() => {
-    const requested = views.find((item) => `#${item.id}` === location.hash);
   // Tells the desktop menu that commands can be handled: the views and the search field only exist
   // once the first answer has arrived.
   $effect(() => {
@@ -322,6 +322,8 @@
     window.dispatchEvent(new Event('app-ready'));
   });
 
+  onMount(() => {
+    const requested = views.find((item) => `#${item.id}` === location.hash);
     if (requested) {
       opened[requested.id] = true;
       view = requested.id;
@@ -502,6 +504,7 @@
         {#if detailId}
           <NightPanel
             night={detail}
+            date={data.trend[detailIndex]?.date}
             loading={detailLoading}
             error={detailError}
             onclose={closePanel}

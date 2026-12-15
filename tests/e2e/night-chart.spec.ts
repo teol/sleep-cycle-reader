@@ -52,6 +52,29 @@ test('a night and a nap on the same wake date can both be pointed at', async ({ 
   await expect(page.getByRole('dialog')).toContainText('11:00 PM');
 });
 
+test('a night that fails to load is announced under its own date', async ({ page }) => {
+  await page.goto('/');
+  await importSamples(page);
+  const sky = slider(page);
+  await sky.focus();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('PageUp');
+  await page.keyboard.press('Enter');
+  const panel = page.getByRole('dialog');
+  await expect(panel.getByRole('heading', { name: 'Monday, January 8, 2024' })).toBeVisible();
+
+  await page.route('**/api/nights/*', (route) =>
+    route.fulfill({ status: 500, json: { error: 'Synthetic failure.' } }),
+  );
+  await panel.getByRole('button', { name: 'Previous night' }).click();
+  await expect(panel.getByRole('alert')).toBeVisible();
+  await expect(panel.getByRole('heading')).toHaveText('Sunday, January 7, 2024');
+  await page.unroute('**/api/nights/*');
+  await panel.getByRole('button', { name: 'Try again' }).click();
+  await expect(panel.getByRole('alert')).toHaveCount(0);
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Sunday, January 7, 2024');
+});
+
 // Chromium has no window controls here: the CSS variables take the values Windows would give.
 test('the header stays clear of the Windows caption buttons at every width', async ({ page }) => {
   const captions = 138;
