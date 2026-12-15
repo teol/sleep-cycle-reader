@@ -28,3 +28,41 @@ test('a single perfect night draws finite coordinates in Trends', async ({ page 
   await expect(chart.getByText('80%', { exact: true })).toBeVisible();
   await expect(chart.getByText('100%', { exact: true })).toBeVisible();
 });
+
+test('hidden Compare sends no request and catches up when shown again', async ({ page }) => {
+  await page.goto('/');
+  await importSamples(page);
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/compare' || path === '/api/options') requests.push(path);
+  });
+  await openView(page, 'Compare');
+  await page.locator('.cohort-editors > summary').click();
+  await expect(page.locator('.cohort-editor').first().getByRole('status')).toHaveText(
+    '35 nights match',
+  );
+  await expect(page.locator('.results')).toContainText('of 35 nights in view');
+
+  await openView(page, 'Journal');
+  requests.length = 0;
+  await page.getByLabel('From wake date').fill('2024-01-08');
+  await expect(page.locator('.results-status')).toHaveText('28 of 35 nights');
+  await page.waitForTimeout(400);
+  expect(requests).toEqual([]);
+
+  await openView(page, 'Compare');
+  await expect(page.locator('.results')).toContainText('of 28 nights in view');
+  await expect(page.locator('.cohort-editor').first().getByRole('status')).toHaveText(
+    '28 nights match',
+  );
+  await page.waitForTimeout(400);
+
+  // Coming back without any change needs no new answer.
+  requests.length = 0;
+  await openView(page, 'Journal');
+  await openView(page, 'Compare');
+  await expect(page.locator('.results')).toContainText('of 28 nights in view');
+  await page.waitForTimeout(400);
+  expect(requests).toEqual([]);
+});

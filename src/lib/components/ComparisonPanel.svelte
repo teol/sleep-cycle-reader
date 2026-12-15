@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from 'svelte';
   import * as api from '#lib/api';
   import { comparisonQuerySchema } from '#lib/contracts';
   import {
@@ -23,9 +24,12 @@
   let {
     query,
     refresh = 0,
+    active,
   }: {
     query: string;
     refresh?: number;
+    /** The panel stays mounted to keep its drafts, but only asks for data while on screen. */
+    active: boolean;
   } = $props();
 
   const uid = $props.id();
@@ -82,6 +86,7 @@
     const key = requestKey;
     const serialized = params;
     response = null;
+    if (!active || untrack(() => responseKey) === key) return;
     responseKey = '';
     error = '';
     errorKey = '';
@@ -362,7 +367,7 @@
             }}
             {query}
             {refresh}
-            active={cohortsOpen}
+            active={active && cohortsOpen}
             idPrefix={`${uid}-a`}
             includeDates
           />
@@ -377,7 +382,7 @@
             }}
             {query}
             {refresh}
-            active={cohortsOpen}
+            active={active && cohortsOpen}
             idPrefix={`${uid}-b`}
             includeDates
           />

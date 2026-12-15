@@ -470,7 +470,7 @@
         {/if}
         {#if opened.compare}
           <div class="view" id="view-compare" hidden={view !== 'compare'}>
-            <ComparisonPanel {query} {refresh} />
+            <ComparisonPanel {query} {refresh} active={view === 'compare'} />
           </div>
         {/if}
       </main>
