@@ -135,25 +135,12 @@ function facetOptions(rows: SleepNight[], field: 'notes' | 'city' | 'weather'): 
   return [...options.values()].sort((a, b) => (a.value < b.value ? -1 : a.value > b.value ? 1 : 0));
 }
 
-/** Rules owned by each list of choices, ignored when counting that same list. */
-const ownRules = {
-  notes: ['notes', 'noteMode', 'excludedNotes', 'notesPresence'],
-  cities: ['cities', 'excludedCities', 'cityPresence'],
-  weather: ['weather', 'excludedWeather', 'weatherPresence'],
-  weekdays: ['weekdays'],
-  snoring: ['snoring'],
-} as const satisfies Record<string, ReadonlyArray<keyof SleepFilters>>;
-
-function matchingOthers(rows: SleepNight[], draft: SleepFilters, facet: keyof typeof ownRules) {
-  const others = { ...draft };
-  for (const rule of ownRules[facet]) delete others[rule];
-  // Matching all tags narrows further with each tag, unlike a choice between alternatives.
-  if (facet === 'notes' && draft.noteMode === 'all') {
-    others.notes = draft.notes;
-    others.noteMode = 'all';
-  }
-  return rows.filter((night) => matchesFilters(night, others));
-}
+type Facet = 'notes' | 'cities' | 'weather';
+const facets = {
+  notes: { field: 'notes', excluded: 'excludedNotes' },
+  cities: { field: 'city', excluded: 'excludedCities' },
+  weather: { field: 'weather', excluded: 'excludedWeather' },
+} as const;
 
 /** `all` provides stable labels and keeps selected values listed when no night is left for them. */
 export function filterOptions(
@@ -161,36 +148,42 @@ export function filterOptions(
   draft: SleepFilters = {},
   all: SleepNight[] = rows,
 ): FilterOptions {
-  const facet = (
-    key: 'notes' | 'cities' | 'weather',
-    field: 'notes' | 'city' | 'weather',
-    selected: string[] = [],
-  ) => {
-    const counts = new Map(
-      facetOptions(matchingOthers(rows, draft, key), field).map(({ value, count }) => [
-        value,
-        count,
-      ]),
-    );
-    const kept = new Set(selected.map(normalizeCondition));
+  const without = (...rules: Array<keyof SleepFilters>) => {
+    const others = { ...draft };
+    for (const rule of rules) delete others[rule];
+    return rows.filter((night) => matchesFilters(night, others));
+  };
+  const choices = (nights: SleepNight[], field: 'notes' | 'city' | 'weather', used?: string[]) => {
+    const counts = new Map(facetOptions(nights, field).map(({ value, count }) => [value, count]));
+    const kept = new Set(used?.map(normalizeCondition));
     return facetOptions(all, field)
       .map((option) => ({ ...option, count: counts.get(option.value) ?? 0 }))
       .filter((option) => option.count > 0 || kept.has(option.value));
   };
+  const included = (key: Facet) =>
+    choices(
+      // Matching all tags narrows further with each tag, unlike a choice between alternatives.
+      key === 'notes' && draft.noteMode === 'all' ? without() : without(key),
+      facets[key].field,
+      draft[key],
+    );
+  const excluded = (key: Facet) =>
+    choices(without(facets[key].excluded), facets[key].field, draft[facets[key].excluded]);
   const weekdays = weekdayLabels.map(() => 0);
-  for (const night of matchingOthers(rows, draft, 'weekdays')) weekdays[weekday(night)]! += 1;
+  for (const night of without('weekdays')) weekdays[weekday(night)]! += 1;
   const snoring = { yes: 0, no: 0 };
-  for (const night of matchingOthers(rows, draft, 'snoring'))
-    snoring[night.didSnore ? 'yes' : 'no'] += 1;
+  for (const night of without('snoring')) snoring[night.didSnore ? 'yes' : 'no'] += 1;
   return {
-    notes: facet('notes', 'notes', [...(draft.notes ?? []), ...(draft.excludedNotes ?? [])]),
-    cities: facet('cities', 'city', [...(draft.cities ?? []), ...(draft.excludedCities ?? [])]),
-    weather: facet('weather', 'weather', [
-      ...(draft.weather ?? []),
-      ...(draft.excludedWeather ?? []),
-    ]),
+    notes: included('notes'),
+    cities: included('cities'),
+    weather: included('weather'),
+    excluded: {
+      notes: excluded('notes'),
+      cities: excluded('cities'),
+      weather: excluded('weather'),
+    },
     weekdays,
     snoring,
-    matching: rows.filter((night) => matchesFilters(night, draft)).length,
+    matching: without().length,
   };
 }

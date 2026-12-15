@@ -100,13 +100,16 @@ export interface FacetOption {
   count: number;
 }
 /**
- * Choices left by the other filters. Each list ignores its own rules, so a count is the number of
- * nights that choosing this value would show, and alternatives to a selection stay available.
+ * Choices left by the other filters. A list ignores the values already included in it, so
+ * alternatives to a selection stay available: a count is the number of nights that choosing only
+ * this value would show. Tags that must all match are the exception, since each one narrows further.
  */
 export interface FilterOptions {
   notes: FacetOption[];
   cities: FacetOption[];
   weather: FacetOption[];
+  /** Nights that excluding each value removes, whatever else is excluded from the same list. */
+  excluded: Record<'notes' | 'cities' | 'weather', FacetOption[]>;
   /** Monday first, always seven entries. */
   weekdays: number[];
   snoring: { yes: number; no: number };

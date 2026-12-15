@@ -365,8 +365,30 @@ describe('condition filtering', () => {
       { from: '2024-01-10', to: '2024-01-12' },
     );
     expect(draft.cities).toContainEqual({ value: 'new york', label: 'New York', count: 0 });
-    expect(draft.weather).toEqual([{ value: 'cloudy', label: 'Cloudy', count: 0 }]);
+    expect(draft.weather).toEqual([]);
+    expect(draft.excluded.weather).toEqual([{ value: 'cloudy', label: 'Cloudy', count: 0 }]);
     expect(draft.matching).toBe(0);
+  });
+
+  it('counts what including or excluding a value would really show or remove', async () => {
+    const instance = await setup();
+    for (const noteMode of ['any', 'all'] as const) {
+      const draft: SleepFilters = { excludedNotes: ['late meal'], noteMode };
+      const { notes } = await options(instance, draft);
+      expect(counted(notes)).toEqual({ coffee: 2, 'evening walk': 1, tea: 1 });
+      for (const { value, count } of notes)
+        expect((await options(instance, { ...draft, notes: [value] })).matching).toBe(count);
+    }
+
+    const draft: SleepFilters = { notes: ['coffee'], excludedNotes: ['late meal'] };
+    const { excluded, matching } = await options(instance, draft);
+    expect(matching).toBe(2);
+    // Late meal keeps the count of the nights it removes, so undoing it is predictable.
+    expect(counted(excluded.notes)).toMatchObject({ coffee: 3, 'late meal': 1 });
+    expect(excluded.notes.find(({ value }) => value === 'tea')).toBeUndefined();
+    expect((await options(instance, { notes: ['coffee'] })).matching).toBe(matching + 1);
+
+    expect((await options(instance, { notesPresence: 'missing' })).notes).toEqual([]);
   });
 
   it('counts a cohort draft inside the applied conditions', async () => {
@@ -634,6 +656,7 @@ describe('comparison API', () => {
       notes: [],
       cities: [],
       weather: [],
+      excluded: { notes: [], cities: [], weather: [] },
       weekdays: [0, 0, 0, 0, 0, 0, 0],
       snoring: { yes: 0, no: 0 },
       matching: 0,

@@ -140,8 +140,8 @@ numeric measurements. The form displays hours/minutes/hPa but stores the origina
 Draft changes take effect only after **Apply filters**. Numeric bounds require a recorded value;
 missing values never count as zero. Each rule intersects the main date, quality, and text filters.
 Choices and their counts follow every other filter, including rules you have not applied yet: with the
-last 30 days selected, only the cities of those nights are listed. A list ignores its own rules, so
-alternatives to a selected value stay available.
+last 30 days selected, only the cities of those nights are listed. A list ignores its own
+selected values, so alternatives stay available. Counts under **Exclude** are the nights each exclusion removes.
 
 Sleep Cycle note strings are split on `:` (and common separators `;`, `,`, `|`, or newlines).
 Surrounding whitespace and case are normalized, and a repeated tag counts once per night. Original

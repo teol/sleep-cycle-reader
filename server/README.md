@@ -62,8 +62,10 @@ missing from recorded data explicitly.
 `GET /api/options` accepts the same global query plus `draft`, the `SleepFilters` being
 edited. It returns the notes, cities, weather, weekdays and snoring choices left by the
 query and by the other rules of the draft, with their night counts, and the number of
-nights `matching` the whole draft. Each list ignores its own rules, except tags that must
-all match. Values used by the draft stay listed even with no night left.
+nights `matching` the whole draft. Each list ignores the values it already
+includes, except tags that must all match, but not its exclusions. `excluded` holds the same
+lists for exclusions: the nights each one removes, whatever else is excluded from that list.
+Values used by the draft stay listed even with no night left.
 
 Numeric ranges use stored units (seconds for durations, Pa for pressure), inclusive
 bounds, and optional `recorded`/`missing` presence. Per-night efficiency is

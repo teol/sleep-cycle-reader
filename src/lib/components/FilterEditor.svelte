@@ -153,9 +153,9 @@
     );
   }
 
-  function facetChoices(choices: FacetOption[] | undefined, key: FacetKey, excluded: ExcludedKey) {
+  function facetChoices(choices: FacetOption[] | undefined, key: FacetKey | ExcludedKey) {
     const result: { value: string; label: string; count: number | null }[] = [...(choices ?? [])];
-    for (const selected of [...(draft[key] ?? []), ...(draft[excluded] ?? [])]) {
+    for (const selected of draft[key] ?? []) {
       if (!result.some((choice) => choice.value === selected)) {
         result.push({ value: selected, label: selected, count: null });
       }
@@ -226,14 +226,7 @@
   }
 </script>
 
-{#snippet facet(
-  key: FacetKey,
-  excluded: ExcludedKey,
-  presence: PresenceKey,
-  title: string,
-  choices: FacetOption[] | undefined,
-)}
-  {@const available = facetChoices(choices, key, excluded)}
+{#snippet facet(key: FacetKey, excluded: ExcludedKey, presence: PresenceKey, title: string)}
   <details class="disclosure">
     <summary>
       {title}
@@ -278,7 +271,7 @@
       </div>
       <fieldset class="choices" aria-describedby={`${idPrefix}-${key}-counts`}>
         <legend>Include {title.toLowerCase()}</legend>
-        {#each available as option, index (option.value)}
+        {#each facetChoices(options?.[key], key) as option, index (option.value)}
           <label
             class="chip"
             class:selected={draft[key]?.includes(option.value)}
@@ -314,7 +307,7 @@
         >
         <fieldset class="choices">
           <legend class="sr-only">Exclude {title.toLowerCase()}</legend>
-          {#each available as option, index (option.value)}
+          {#each facetChoices(options?.excluded[key], excluded) as option, index (option.value)}
             <label
               class="chip"
               class:selected={draft[excluded]?.includes(option.value)}
@@ -333,7 +326,11 @@
                 >{/if}
             </label>
           {:else}
-            <p class="hint">No recorded values to exclude.</p>
+            <p class="hint">
+              {options
+                ? `No ${title.toLowerCase()} recorded on the nights left.`
+                : 'Counting nights…'}
+            </p>
           {/each}
         </fieldset>
         <p class="hint">
@@ -378,9 +375,9 @@
     </fieldset>
   {/if}
   <div class="context-grid">
-    {@render facet('notes', 'excludedNotes', 'notesPresence', 'Notes', options?.notes)}
-    {@render facet('cities', 'excludedCities', 'cityPresence', 'Cities', options?.cities)}
-    {@render facet('weather', 'excludedWeather', 'weatherPresence', 'Weather', options?.weather)}
+    {@render facet('notes', 'excludedNotes', 'notesPresence', 'Notes')}
+    {@render facet('cities', 'excludedCities', 'cityPresence', 'Cities')}
+    {@render facet('weather', 'excludedWeather', 'weatherPresence', 'Weather')}
   </div>
   <details class="disclosure">
     <summary
