@@ -7,7 +7,8 @@ async function importSamples(page: import('@playwright/test').Page) {
     mimeType: 'text/csv',
     buffer: Buffer.from(browserCsv),
   });
-  await expect(page.locator('.results-status')).toContainText('35 nights in view');
+  await expect(page.locator('.results-status')).toHaveText('35 nights');
+  await page.getByRole('button', { name: 'Dismiss import confirmation' }).click();
 }
 
 test('themes, advanced filters, condition rankings and independent cohorts', async ({
@@ -19,36 +20,31 @@ test('themes, advanced filters, condition rankings and independent cohorts', asy
   await page.emulateMedia({ colorScheme: 'dark', reducedMotion: 'reduce' });
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  const theme = page.getByRole('combobox', { name: 'Color theme' });
-  await theme.selectOption('light');
+  const theme = page.getByRole('radiogroup', { name: 'Color theme' });
+  await theme.getByRole('radio', { name: 'Light' }).check({ force: true });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await page.reload();
-  await expect(theme).toHaveValue('light');
+  await expect(theme.getByRole('radio', { name: 'Light' })).toBeChecked();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await theme.selectOption('system');
+  await theme.getByRole('radio', { name: 'System' }).check({ force: true });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
-  await theme.selectOption('dark');
+  await theme.getByRole('radio', { name: 'Dark' }).check({ force: true });
   await importSamples(page);
 
   await page.setViewportSize({ width: isMobile ? 360 : 1000, height: 900 });
-  for (const label of ['Overview', 'Sleep journal', 'Trends & rhythms', 'Compare conditions']) {
+  for (const label of ['Overview', 'Journal', 'Trends', 'Compare']) {
     const link = page.getByRole('link', { name: label, exact: true });
     await link.click();
-    await expect(link).toHaveAttribute('aria-current', 'location');
-    if (!isMobile) {
-      const circle = await link.locator('.nav-active-dot').boundingBox();
-      const bounds = await link.boundingBox();
-      expect(circle?.width).toBe(5);
-      expect(circle?.height).toBe(5);
-      expect(circle!.x + circle!.width).toBeLessThanOrEqual(bounds!.x + bounds!.width);
-    }
+    await expect(link).toHaveAttribute('aria-current', 'page');
+    // Exactly one view is exposed at a time.
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   }
 
-  const compare = page.locator('#compare');
+  const compare = page.locator('#view-compare');
   await expect(compare.getByRole('heading', { name: 'Sleep quality by notes' })).toBeVisible();
-  await expect(compare.locator('.overlap-note')).toContainText('35 nights overlap');
+  await expect(compare.locator('.overlap-note')).toContainText('35 nights are in both');
   const caffeine = compare
     .locator('tbody tr')
     .filter({ has: page.getByRole('rowheader', { name: 'Caffeine', exact: true }) });
@@ -57,9 +53,8 @@ test('themes, advanced filters, condition rankings and independent cohorts', asy
   await expect(compare.locator('.cohort-card').first()).toContainText('Caffeine');
   await expect(compare.locator('.cohort-card').first().locator('dd').first()).toHaveText('18');
   await expect(compare.locator('.cohort-card').nth(1).locator('dd').first()).toHaveText('17');
-  await expect(compare).toContainText('Overlap: 0 nights');
+  await expect(compare).toContainText('No night is in both groups');
   await compare.getByRole('combobox', { name: 'Outcome', exact: true }).selectOption('asleep');
-  await compare.getByRole('button', { name: 'Update comparison' }).click();
   await expect(compare.getByRole('heading', { name: 'Time asleep by notes' })).toBeVisible();
   await expect(compare.locator('.cohort-difference')).toContainText('min');
 
@@ -69,12 +64,12 @@ test('themes, advanced filters, condition rankings and independent cohorts', asy
   await cohortA.getByRole('button', { name: 'Apply filters', exact: true }).click();
   await expect(compare.locator('.cohort-card').first().locator('dd').first()).toHaveText('5');
   await expect(compare.locator('.cohort-card').nth(1).locator('dd').first()).toHaveText('17');
-  await compare.getByRole('button', { name: 'Reset both cohorts' }).click();
-  await expect(compare.locator('.overlap-note')).toContainText('35 nights overlap');
+  await compare.getByRole('button', { name: 'Reset A and B' }).click();
+  await expect(compare.locator('.overlap-note')).toContainText('35 nights are in both');
   await compare.locator('details.cohort-editors > summary').click();
 
-  await page.locator('.advanced-filters > summary').click();
-  const global = page.locator('.advanced-filters');
+  await page.getByRole('button', { name: 'Filters' }).click();
+  const global = page.locator('#filters-panel');
   await global
     .locator('details.disclosure > summary')
     .filter({ hasText: /^Notes/ })
@@ -83,12 +78,12 @@ test('themes, advanced filters, condition rankings and independent cohorts', asy
     .getByRole('group', { name: 'Include notes', exact: true })
     .getByRole('checkbox', { name: /^Caffeine/ })
     .check();
-  await expect(page.locator('.results-status')).toContainText('35 nights in view');
+  await expect(page.locator('.results-status')).toHaveText('35 nights');
   await global.getByRole('button', { name: 'Apply filters', exact: true }).click();
-  await expect(page.locator('.results-status')).toContainText('18 nights in view');
-  await expect(compare.locator('.results-heading').first()).toContainText('18 nights in scope');
+  await expect(page.locator('.results-status')).toHaveText('18 of 35 nights');
+  await expect(compare.locator('.results-heading').first()).toContainText('18 nights in view');
   await global.getByRole('button', { name: 'Reset filters', exact: true }).click();
-  await expect(page.locator('.results-status')).toContainText('35 nights in view');
+  await expect(page.locator('.results-status')).toHaveText('35 nights');
 
   await global
     .locator('details.disclosure > summary')
@@ -99,25 +94,26 @@ test('themes, advanced filters, condition rankings and independent cohorts', asy
   await page.locator('#global-asleep-max').fill('7');
   await global.getByRole('button', { name: 'Apply filters', exact: true }).click();
   await expect(global.getByRole('alert')).toContainText('Minimum must not exceed maximum');
-  await expect(page.locator('.results-status')).toContainText('35 nights in view');
+  await expect(page.locator('.results-status')).toHaveText('35 nights');
   await page.locator('#global-asleep-min').fill('6.5');
   await global.getByRole('button', { name: 'Apply filters', exact: true }).click();
-  await expect(page.locator('.results-status')).toContainText('11 nights in view');
+  await expect(page.locator('.results-status')).toHaveText('11 of 35 nights');
   await global.getByRole('button', { name: 'Reset filters', exact: true }).click();
 
+  // The panel covers the view at this width, which is inert until the panel closes.
+  await page.getByRole('button', { name: 'Close filters' }).click();
   await compare.getByRole('combobox', { name: 'Group by', exact: true }).selectOption('weather');
-  await compare.getByRole('button', { name: 'Update comparison' }).click();
   await expect(compare.getByRole('heading', { name: 'Time asleep by weather' })).toBeVisible();
   await expect(
     compare.locator('tbody tr').filter({ hasText: 'Not recorded' }).locator('td').first(),
   ).toHaveText('17');
   await compare.getByRole('combobox', { name: 'Group by', exact: true }).selectOption('city');
-  await compare.getByRole('button', { name: 'Update comparison' }).click();
   await expect(compare.getByRole('heading', { name: 'Time asleep by cities' })).toBeVisible();
   await expect(compare.locator('tbody tr').filter({ hasText: 'Quiet Harbor' })).toContainText(
     'Low sample',
   );
 
+  await page.getByRole('button', { name: 'Filters' }).click();
   await global
     .locator('details.disclosure > summary')
     .filter({ hasText: /^Cities/ })
@@ -127,10 +123,10 @@ test('themes, advanced filters, condition rankings and independent cohorts', asy
     .getByRole('checkbox', { name: /^Quiet Harbor/ })
     .check();
   await global.getByRole('button', { name: 'Apply filters', exact: true }).click();
-  await expect(page.locator('.results-status')).toContainText('1 night in view');
-  await expect(compare.locator('.results-heading').first()).toContainText('1 nights in scope');
+  await expect(page.locator('.results-status')).toHaveText('1 of 35 nights');
+  await expect(compare.locator('.results-heading').first()).toContainText('1 night in view');
   await global.getByRole('button', { name: 'Reset filters', exact: true }).click();
-  await expect(page.locator('.results-status')).toContainText('35 nights in view');
+  await expect(page.locator('.results-status')).toHaveText('35 nights');
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
@@ -150,8 +146,8 @@ test('filter validation stays visible and reset clears incomplete native dates',
   });
   await page.goto('/');
   await importSamples(page);
-  await page.locator('.advanced-filters > summary').click();
-  const global = page.locator('.advanced-filters');
+  await page.getByRole('button', { name: 'Filters' }).click();
+  const global = page.locator('#filters-panel');
   const measurements = global
     .locator('details.disclosure')
     .filter({ has: page.locator('summary').filter({ hasText: /^Measurements/ }) });
@@ -168,7 +164,8 @@ test('filter validation stays visible and reset clears incomplete native dates',
 
   // Desktop Chromium exposes segmented date fields; mobile uses its native picker instead.
   if (isMobile) return;
-  const compare = page.locator('#compare');
+  await page.getByRole('link', { name: 'Compare', exact: true }).click();
+  const compare = page.locator('#view-compare');
   await compare.locator('details.cohort-editors > summary').click();
   const cohortA = compare.locator('.cohort-editor').first();
   const date = cohortA.getByLabel('From (inclusive)', { exact: true });
@@ -189,7 +186,7 @@ test('filter validation stays visible and reset clears incomplete native dates',
   await cohortA.getByRole('button', { name: 'Apply filters', exact: true }).click();
   await expect(cohortA.getByRole('alert')).toHaveCount(0);
   await partialDate();
-  await compare.getByRole('button', { name: 'Reset both cohorts' }).click();
+  await compare.getByRole('button', { name: 'Reset A and B' }).click();
   expect(await date.evaluate((input: HTMLInputElement) => input.validity.badInput)).toBe(false);
   await cohortA.getByRole('button', { name: 'Apply filters', exact: true }).click();
   await expect(cohortA.getByRole('alert')).toHaveCount(0);
@@ -207,6 +204,6 @@ test('theme controls still work when browser storage is blocked', async ({ page 
   await page.emulateMedia({ colorScheme: 'dark' });
   await page.goto('/');
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
-  await page.getByRole('combobox', { name: 'Color theme' }).selectOption('light');
+  await page.getByRole('radio', { name: 'Light' }).check({ force: true });
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
 });

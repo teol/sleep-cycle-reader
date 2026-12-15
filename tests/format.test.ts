@@ -5,6 +5,7 @@ import {
   dateRange,
   daysBefore,
   duration,
+  notesLabel,
   numberLabel,
   pressureLabel,
 } from '../src/lib/format.js';
@@ -42,6 +43,13 @@ describe('wall-clock display helpers', () => {
     expect(clock('2024-01-08T12:15:00')).toBe('12:15 PM');
     expect(clock('2024-01-08 23:45:00')).toBe('11:45 PM');
     expect(clock('missing')).toBe('missing');
+  });
+  it('separates note tags without touching times or links', () => {
+    expect(notesLabel('Caffeine:Late meal')).toBe('Caffeine, Late meal');
+    expect(notesLabel('Asleep at 10:30, see https://example.com')).toBe(
+      'Asleep at 10:30, see https://example.com',
+    );
+    expect(notesLabel('Mood: calm')).toBe('Mood: calm');
   });
   it('anchors relative presets to the latest export date, including leap days', () => {
     expect(daysBefore('2024-03-01', 1)).toBe('2024-02-29');

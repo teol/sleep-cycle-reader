@@ -44,7 +44,7 @@ function applyTheme(next: ThemePreference, prefersDark = systemPrefersDark()): v
   document.documentElement.style.colorScheme = theme;
   const meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   // Match --paper in app.css; the single metadata element lives in app.html.
-  if (meta) meta.content = theme === 'dark' ? '#19171e' : '#f8f7f3';
+  if (meta) meta.content = theme === 'dark' ? '#171a38' : '#f2f3fb';
 }
 
 /** Apply immediately, even if browser storage is unavailable. Call from client-side UI. */

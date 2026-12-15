@@ -57,15 +57,19 @@ export function dashboard(db: SleepDatabase, query: DashboardQuery): DashboardRe
   const sorted = [...filtered].sort(
     (a, b) => compare(a[field], b[field], query.order) || compare(a.id, b.id),
   );
-  const trend = filtered.map(({ id, date, quality, asleep, inBed, regularity, snoring }) => ({
-    id,
-    date,
-    quality,
-    asleep,
-    inBed,
-    regularity,
-    snoring,
-  }));
+  const trend = filtered.map(
+    ({ id, date, bedtime, wakeTime, quality, asleep, inBed, regularity, snoring }) => ({
+      id,
+      date,
+      bedtime,
+      wakeTime,
+      quality,
+      asleep,
+      inBed,
+      regularity,
+      snoring,
+    }),
+  );
   const weekdays = weekdayLabels.map((label, day) => {
     const group = filtered.filter((night) => weekday(night) === day);
     return {

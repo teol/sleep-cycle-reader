@@ -80,6 +80,8 @@ export interface Summary {
 export interface TrendPoint {
   id: string;
   date: string;
+  bedtime: string;
+  wakeTime: string;
   quality: number;
   asleep: number;
   inBed: number;

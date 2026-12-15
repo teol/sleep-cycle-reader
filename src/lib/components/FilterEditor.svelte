@@ -187,7 +187,12 @@
     <summary>
       {title}
       <span class="count"
-        >{draft[key]?.length ?? 0} selected · {draft[excluded]?.length ?? 0} excluded</span
+        >{[
+          draft[key]?.length ? `${draft[key].length} selected` : '',
+          draft[excluded]?.length ? `${draft[excluded].length} excluded` : '',
+        ]
+          .filter(Boolean)
+          .join(', ')}</span
       >
     </summary>
     <fieldset class="facet">
@@ -245,8 +250,7 @@
         {/each}
       </fieldset>
       <p id={`${idPrefix}-${key}-counts`} class="hint">
-        Counts describe available nights, not a preview of unapplied rules. No selection means no
-        restriction.
+        Counts cover every imported night. Select nothing to keep them all.
       </p>
       <details class="advanced">
         <summary
@@ -295,11 +299,11 @@
 >
   <div class="editor-intro">
     <span>{ruleCount} {ruleCount === 1 ? 'draft rule' : 'draft rules'}</span>
-    <span class="hint">Changes take effect only when applied. Rules intersect.</span>
+    <span class="hint">Nights must match every rule. Nothing changes until you apply.</span>
   </div>
   {#if includeDates}
     <fieldset class="date-fields">
-      <legend>Cohort wake dates</legend>
+      <legend>Wake dates</legend>
       <label for={`${idPrefix}-from`}
         >From (inclusive){#key nativeReset}<input
             id={`${idPrefix}-from`}
@@ -325,10 +329,15 @@
   </div>
   <details class="disclosure">
     <summary
-      >Schedule & snoring <span class="count"
-        >{draft.weekdays?.length ?? 0} weekdays · {draft.snoring
-          ? 'snoring rule'
-          : 'any snoring status'}</span
+      >Schedule and snoring <span class="count"
+        >{[
+          draft.weekdays?.length
+            ? `${draft.weekdays.length} ${draft.weekdays.length === 1 ? 'weekday' : 'weekdays'}`
+            : '',
+          draft.snoring ? 'snoring rule' : '',
+        ]
+          .filter(Boolean)
+          .join(', ')}</span
       ></summary
     >
     <div class="schedule">
@@ -396,7 +405,13 @@
     </div>
   </details>
   <details class="disclosure" open={activeMetrics.length > 0}>
-    <summary>Measurements <span class="count">{activeMetrics.length} rules</span></summary>
+    <summary
+      >Measurements <span class="count"
+        >{activeMetrics.length
+          ? `${activeMetrics.length} ${activeMetrics.length === 1 ? 'rule' : 'rules'}`
+          : ''}</span
+      ></summary
+    >
     <div class="measurements">
       <p class="hint" id={`${idPrefix}-range-help`}>
         Bounds are inclusive, in the displayed units. A bounded range requires a recorded value;
@@ -480,8 +495,8 @@
     </div>
   {/if}
   <div class="actions">
-    <button class="apply" type="submit">Apply filters</button>
-    <button type="button" onclick={reset}>Reset filters</button>
+    <button class="btn-fill" type="submit">Apply filters</button>
+    <button class="btn-plain" type="button" onclick={reset}>Reset filters</button>
     <span role="status" class="hint">{notice}</span>
   </div>
 </form>
@@ -489,113 +504,72 @@
 <style>
   .filter-editor {
     container-type: inline-size;
-    color: var(--ink);
-    font-size: 0.8125rem;
-  }
-  .filter-editor *,
-  .filter-editor *::before,
-  .filter-editor *::after {
-    box-sizing: border-box;
   }
   .editor-intro,
   .actions {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 0.65rem 1rem;
+    gap: 8px 12px;
   }
   .editor-intro {
-    justify-content: space-between;
-    margin-bottom: 0.85rem;
+    margin-bottom: 12px;
     font-weight: 600;
   }
   .hint,
   .count,
   .option-count {
-    color: var(--muted);
-    font-size: 0.75rem;
+    color: var(--ink-2);
+    font-size: 12px;
     font-weight: 400;
   }
-  .hint {
-    line-height: 1.6;
-  }
   .count {
-    margin-left: 0.5rem;
+    margin-left: 6px;
   }
   fieldset {
     min-width: 0;
-    padding: 0;
-    margin: 0;
-    border: 0;
   }
   legend {
-    color: var(--ink);
+    margin-bottom: 6px;
     font-weight: 600;
-    padding: 0;
-    margin-bottom: 0.6rem;
   }
   label {
     display: flex;
     flex-direction: column;
-    gap: 0.35rem;
-    color: var(--ink);
-    font-size: 0.75rem;
+    gap: 4px;
+    font-size: 12px;
   }
   input:not([type='checkbox']),
   select {
     width: 100%;
     min-width: 0;
-    min-height: 2.4rem;
-    padding: 0.45rem 0.65rem;
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
+    min-height: 30px;
+    padding: 0 8px;
+    border: 1px solid var(--line-strong);
+    border-radius: 7px;
     background: var(--surface);
     color: var(--ink);
     font: inherit;
+    font-size: 13px;
+  }
+  :is(input:not([type='checkbox']), select):hover:not(:disabled) {
+    border-color: var(--ink-3);
   }
   input:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
+    opacity: 0.45;
   }
   input[type='checkbox'] {
-    accent-color: var(--violet);
-    width: 1rem;
-    height: 1rem;
-    flex: none;
+    position: absolute;
+    inset: 0;
     margin: 0;
-  }
-  button {
-    min-height: 2.4rem;
-    padding: 0.45rem 0.85rem;
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
-    background: var(--surface);
-    color: var(--ink);
-    font: inherit;
-    font-weight: 600;
+    opacity: 0;
     cursor: pointer;
   }
-  button:hover {
-    background: var(--surface-hover);
-  }
-  :is(input, select, button, summary):focus-visible {
-    outline: 2px solid var(--violet);
-    outline-offset: 3px;
-  }
-  .apply {
-    color: var(--ink);
-    background: var(--accent-soft);
-    border-color: var(--violet);
-  }
   .disclosure {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 0.65rem;
-    margin-bottom: 0.65rem;
-    min-width: 0;
+    border-top: 1px solid var(--line);
   }
   summary {
-    padding: 0.8rem;
+    padding: 11px 0;
     font-weight: 600;
     cursor: pointer;
     overflow-wrap: anywhere;
@@ -603,14 +577,14 @@
   .facet,
   .schedule,
   .measurements {
-    padding: 0 0.8rem 0.8rem;
+    padding-bottom: 16px;
   }
   .facet-controls {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);
     align-items: center;
-    gap: 0.6rem;
-    margin-bottom: 0.9rem;
+    gap: 8px 12px;
+    margin-bottom: 14px;
   }
   .facet-controls .hint {
     grid-column: 1 / -1;
@@ -618,116 +592,119 @@
   .choices {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.45rem;
-    max-height: 15rem;
+    gap: 6px;
+    max-height: 230px;
     overflow: auto;
-    padding: 0.2rem 0.2rem 0.6rem;
+    padding: 3px 3px 8px;
+    margin-left: -3px;
   }
   .choices legend {
     float: left;
     width: 100%;
-    margin-bottom: 0.5rem;
   }
   .chip {
+    position: relative;
     display: inline-flex;
     flex-direction: row;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.45rem 0.6rem;
-    border: 1px solid var(--border);
-    border-radius: 0.5rem;
-    background: var(--surface-alt);
-    cursor: pointer;
+    gap: 6px;
     max-width: 100%;
+    min-height: 28px;
+    padding: 3px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 14px;
+    background: var(--surface);
+    font-size: 13px;
     overflow-wrap: anywhere;
   }
-  .chip.selected {
-    background: var(--accent-soft);
-    border-color: var(--violet);
+  .chip:hover {
+    border-color: var(--ink-3);
   }
-  .option-count {
-    font-variant-numeric: tabular-nums;
+  .chip.selected {
+    background: var(--fill);
+    border-color: var(--fill);
+    color: var(--on-fill);
+  }
+  .chip:has(:focus-visible) {
+    outline: 2px solid var(--ink);
+    outline-offset: 2px;
+  }
+  .chip.selected .option-count {
+    color: inherit;
   }
   .advanced {
-    margin-top: 0.75rem;
-    border-top: 1px solid var(--border);
+    margin-top: 6px;
   }
   .advanced summary {
-    padding-left: 0;
-    font-size: 0.75rem;
+    padding: 6px 0;
+    font-weight: 500;
   }
   .schedule {
     display: grid;
-    gap: 0.75rem;
+    gap: 14px;
   }
   .time-grid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 1rem;
+    gap: 16px;
   }
   .time-window,
   .date-fields {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 0.65rem;
+    gap: 8px;
   }
   .date-fields {
-    margin-bottom: 1rem;
+    margin-bottom: 16px;
   }
   .measurement {
-    padding: 0.75rem;
-    margin: 0.85rem 0;
-    border: 1px solid var(--border);
-    border-radius: 0.6rem;
-    background: var(--surface-alt);
-  }
-  .measurement legend {
-    padding: 0 0.3rem;
-    margin: 0;
+    margin: 16px 0;
   }
   .range-row {
     display: grid;
     grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr)) auto;
     align-items: end;
-    gap: 0.65rem;
+    gap: 8px;
   }
   .remove {
-    font-size: 0.75rem;
-    font-weight: 400;
+    min-height: 30px;
+    padding: 0 4px;
+    text-align: left;
+    text-decoration: underline;
+    text-decoration-color: var(--line-strong);
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .remove:hover {
+    text-decoration-color: currentColor;
   }
   .add-measurement {
-    max-width: 25rem;
+    max-width: 360px;
+    margin-top: 12px;
   }
   .actions {
-    padding-top: 0.4rem;
+    position: sticky;
+    bottom: 0;
+    padding: 12px 0;
+    border-top: 1px solid var(--line);
+    background: var(--editor-bg, var(--paper));
   }
   .validation {
-    border: 1px solid var(--violet);
-    background: var(--accent-soft);
-    padding: 0.8rem;
-    border-radius: 0.6rem;
-    margin-bottom: 0.65rem;
+    margin-bottom: 12px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    background: var(--danger-soft);
   }
   .validation ul {
-    margin: 0.5rem 0 0;
-    padding-left: 1.2rem;
-  }
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    margin: -1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-    white-space: nowrap;
-    border: 0;
+    margin-top: 4px;
+    padding-left: 1.2em;
+    list-style: disc;
   }
   @container (min-width: 800px) {
     .context-grid {
       display: grid;
       grid-template-columns: repeat(3, minmax(0, 1fr));
-      gap: 0.65rem;
+      gap: 24px;
       align-items: start;
     }
   }
@@ -737,10 +714,6 @@
     }
     .time-grid {
       grid-template-columns: 1fr;
-    }
-    .count {
-      display: block;
-      margin: 0.25rem 0 0 1rem;
     }
   }
 </style>

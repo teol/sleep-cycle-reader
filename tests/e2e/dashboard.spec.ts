@@ -14,10 +14,11 @@ test('import, explore, filter, sort and inspect nights on a local production bui
     if (!entry.url().startsWith('http://127.0.0.1:3231/')) remoteRequests.push(entry.url());
   });
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Your nights, in perspective.');
   const dataset = (await (await request.get('/api/dashboard')).json()).dataset;
   if (dataset.count === 0) {
-    await expect(page.getByRole('heading', { name: 'Let’s start with yours.' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: 'Drop your Sleep Cycle export here.' }),
+    ).toBeVisible();
   }
   const upload = page.getByLabel('Choose a Sleep Cycle CSV export');
   await upload.setInputFiles({
@@ -28,11 +29,31 @@ test('import, explore, filter, sort and inspect nights on a local production bui
   await expect(
     page.getByRole('status').filter({ hasText: 'already present and skipped' }),
   ).toBeVisible();
-  await expect(page.locator('.results-status')).toContainText('35 nights in view');
-  await expect(page.locator('.sleep-table tbody tr')).toHaveCount(10);
-  await expect(page.getByRole('heading', { name: 'Your sleep rhythm' })).toBeVisible();
+  await expect(page.locator('.results-status')).toHaveText('35 nights');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(
+    'You sleep 6h 51m a night, usually from 12:00 AM to 8:00 AM.',
+  );
+  await page.screenshot({ path: testInfo.outputPath('overview.png') });
 
-  await page.screenshot({ path: testInfo.outputPath('dashboard.png'), fullPage: true });
+  // The night chart is a slider: arrows choose a night, Enter opens it, Escape returns to it.
+  const sky = page.getByRole('slider', { name: 'Nights by bedtime and wake time' });
+  await sky.focus();
+  await page.keyboard.press('Home');
+  await expect(sky).toHaveAttribute('aria-valuetext', /^Monday, January 1, 2024: in bed 12:00 AM/);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  const night = page.getByRole('dialog');
+  await expect(night.getByRole('heading', { name: 'Tuesday, January 2, 2024' })).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(night.getByRole('heading', { name: 'Wednesday, January 3, 2024' })).toBeVisible();
+  await night.getByRole('button', { name: 'Previous night' }).click();
+  await expect(night.getByRole('heading', { name: 'Tuesday, January 2, 2024' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(night).toHaveCount(0);
+  await expect(sky).toBeFocused();
+
+  await page.getByRole('link', { name: 'Trends', exact: true }).click();
+  await expect(page.getByRole('img', { name: /^Time asleep in hours/ })).toBeVisible();
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1,
@@ -41,8 +62,17 @@ test('import, explore, filter, sort and inspect nights on a local production bui
   expect(await page.evaluate(() => innerWidth <= document.documentElement.clientWidth + 1)).toBe(
     true,
   );
-  for (const [index, day] of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].entries()) {
-    await expect(page.locator('.weekday-bar').nth(index)).toHaveAccessibleName(
+  for (const [index, day] of [
+    'Monday',
+    'Tuesday',
+    'Wednesday',
+    'Thursday',
+    'Friday',
+    'Saturday',
+    'Sunday',
+  ].entries()) {
+    await expect(page.locator('.weekday-row').nth(index)).toHaveAttribute(
+      'aria-label',
       new RegExp(`^${day}:`),
     );
   }
@@ -71,7 +101,7 @@ test('import, explore, filter, sort and inspect nights on a local production bui
   await expect(
     page.getByRole('status').filter({ hasText: '0 nights imported. 35 already present' }),
   ).toBeVisible();
-  await expect(page.locator('.results-status')).toContainText('35 nights in view');
+  await expect(page.locator('.results-status')).toHaveText('35 nights');
 
   await upload.setInputFiles({
     name: 'unfinished.csv',
@@ -89,27 +119,30 @@ test('import, explore, filter, sort and inspect nights on a local production bui
   await expect(
     page.getByRole('status').filter({ hasText: '1 unfinished session ignored.' }),
   ).toBeVisible();
-  await expect(page.locator('.results-status')).toContainText('35 nights in view');
+  await expect(page.locator('.results-status')).toHaveText('35 nights');
 
   // Journal paging and sorting must not reload the comparison panel.
+  await page.getByRole('link', { name: 'Compare', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Sleep quality by notes' })).toBeVisible();
   const compareRequests: string[] = [];
   page.on('request', (entry) => {
     if (entry.url().includes('/api/compare')) compareRequests.push(entry.url());
   });
+  await page.getByRole('link', { name: 'Journal', exact: true }).click();
+  await expect(page.locator('.sleep-table tbody tr')).toHaveCount(20);
   await page.getByRole('button', { name: 'Quality', exact: true }).click();
   await expect(page.locator('.sleep-table tbody tr').first()).toContainText('84%');
   await page.getByRole('button', { name: 'Wake date', exact: true }).click();
   await page.getByRole('button', { name: 'Next page', exact: true }).click();
-  await expect(page.locator('.page-number')).toHaveText('2 / 4');
+  await expect(page.locator('.page-number')).toHaveText('2 / 2');
   expect(compareRequests).toEqual([]);
   await page.getByRole('button', { name: 'Last 30 days', exact: true }).click();
-  await expect(page.locator('.results-status')).toContainText('30 nights in view');
+  await expect(page.locator('.results-status')).toHaveText('30 of 35 nights');
   await expect(page.getByLabel('From wake date')).toHaveValue('2024-01-06');
   await expect(page.getByLabel('To wake date')).toHaveValue('2024-02-04');
 
   await page.getByRole('button', { name: 'All time', exact: true }).click();
-  await expect(page.locator('.results-status')).toContainText('35 nights in view');
+  await expect(page.locator('.results-status')).toHaveText('35 nights');
   await page.getByRole('button', { name: 'Quality', exact: true }).click();
   await expect(page.getByRole('columnheader', { name: 'Quality', exact: true })).toHaveAttribute(
     'aria-sort',
@@ -123,11 +156,11 @@ test('import, explore, filter, sort and inspect nights on a local production bui
   );
   await expect(page.locator('.sleep-table tbody tr').first()).toContainText('50%');
 
-  await page.getByRole('combobox', { name: /Min\. quality/ }).selectOption('80');
-  await expect(page.locator('.results-status')).toContainText('5 nights in view');
-  await page.getByRole('combobox', { name: /Min\. quality/ }).selectOption('0');
+  await page.getByRole('combobox', { name: 'Minimum quality' }).selectOption('80');
+  await expect(page.locator('.results-status')).toHaveText('5 of 35 nights');
+  await page.getByRole('combobox', { name: 'Minimum quality' }).selectOption('0');
   await page.getByRole('searchbox', { name: 'Search sleep notes or city' }).fill('Quiet Harbor');
-  await expect(page.locator('.results-status')).toContainText('1 night in view');
+  await expect(page.locator('.results-status')).toHaveText('1 of 35 nights');
   await expect(page.locator('.sleep-table tbody tr')).toHaveCount(1);
   await page.getByRole('button', { name: 'View night of Saturday, January 6, 2024' }).click();
   const dialog = page.getByRole('dialog');
@@ -144,9 +177,9 @@ test('import, explore, filter, sort and inspect nights on a local production bui
   await page
     .getByRole('searchbox', { name: 'Search sleep notes or city' })
     .fill('there are no nights like this');
-  await expect(page.getByRole('heading', { name: 'No nights in this view.' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'No nights match.' })).toBeVisible();
   await page.getByRole('button', { name: 'Reset filters', exact: true }).click();
-  await expect(page.locator('.results-status')).toContainText('35 nights in view');
+  await expect(page.locator('.results-status')).toHaveText('35 nights');
   await page.getByLabel('From wake date').fill('2025-01-01');
   await page.getByLabel('To wake date').fill('2024-01-01');
   await expect(page.locator('#date-error')).toContainText(
@@ -161,7 +194,20 @@ test('import, explore, filter, sort and inspect nights on a local production bui
     buffer: Buffer.from('not;sleep;data\n'),
   });
   await expect(page.getByRole('alert')).toContainText('CSV is missing required columns');
-  await expect(page.locator('.results-status')).toContainText('35 nights in view');
+  await expect(page.locator('.results-status')).toHaveText('35 nights');
+  await page.getByRole('button', { name: 'Dismiss import error' }).click();
+
+  // Dropping a file anywhere in the window imports it, like choosing one.
+  const transfer = await page.evaluateHandle((content) => {
+    const data = new DataTransfer();
+    data.items.add(new File([content], 'synthetic.csv', { type: 'text/csv' }));
+    return data;
+  }, browserCsv);
+  await page.locator('body').dispatchEvent('dragover', { dataTransfer: transfer });
+  await expect(page.getByText('Drop to import your nights')).toBeVisible();
+  await page.locator('body').dispatchEvent('drop', { dataTransfer: transfer });
+  await expect(page.getByText('Drop to import your nights')).toHaveCount(0);
+  await expect(page.getByText('0 nights imported. 35 already present')).toBeVisible();
   expect(remoteRequests).toEqual([]);
   expect(errors).toEqual([]);
 });

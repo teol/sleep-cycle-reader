@@ -54,3 +54,8 @@ export function daysBefore(value: string, days: number): string {
   date.setUTCDate(date.getUTCDate() - days);
   return date.toISOString().slice(0, 10);
 }
+
+/** Sleep Cycle joins note tags with bare colons. Times such as 10:30 in a note stay intact. */
+export function notesLabel(notes: string): string {
+  return notes.replace(/(?<!\s):(?=[^\s\d/])/g, ', ');
+}

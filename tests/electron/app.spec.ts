@@ -34,15 +34,26 @@ test('imports nights and keeps them and the theme after a restart', async () => 
   });
   if (process.env.ELECTRON_APP_PATH)
     expect(await first.app.evaluate(({ app }) => app.isPackaged)).toBe(true);
-  await expect(first.page.getByRole('heading', { name: 'Let’s start with yours.' })).toBeVisible();
+  await expect(
+    first.page.getByRole('heading', { name: 'Drop your Sleep Cycle export here.' }),
+  ).toBeVisible();
   await first.page.getByLabel('Choose a Sleep Cycle CSV export').setInputFiles({
     name: 'synthetic.csv',
     mimeType: 'text/csv',
     buffer: Buffer.from(browserCsv),
   });
-  await expect(first.page.locator('.results-status')).toContainText('35 nights in view');
-  await first.page.getByLabel('Color theme').selectOption('dark');
+  await expect(first.page.locator('.results-status')).toHaveText('35 nights');
+  await first.page.getByRole('radio', { name: 'Dark' }).check({ force: true });
   await expect(first.page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  // Native menu commands reach the sandboxed page.
+  await first.app.evaluate(({ Menu }) => {
+    Menu.getApplicationMenu()
+      ?.items.flatMap((item) => item.submenu?.items ?? [])
+      .find((item) => item.label === 'Journal')
+      ?.click();
+  });
+  await expect(first.page.getByRole('heading', { name: 'Sleep journal' })).toBeVisible();
 
   // Bypass the size check of the interface to reach the service's own limit.
   const oversized = await first.page.evaluate(async () => {
@@ -68,7 +79,7 @@ test('imports nights and keeps them and the theme after a restart', async () => 
   expect(existsSync(join(userData, 'sleep.sqlite-wal'))).toBe(false);
 
   const second = await launch();
-  await expect(second.page.locator('.results-status')).toContainText('35 nights in view');
+  await expect(second.page.locator('.results-status')).toHaveText('35 nights');
   await expect(second.page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await second.app.close();
 });

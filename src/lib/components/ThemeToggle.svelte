@@ -1,60 +1,62 @@
 <script lang="ts">
-  import { SunMoon } from 'lucide-svelte';
-  import { parseThemePreference, setThemePreference, themePreference } from '#lib/theme';
+  import { Monitor, Moon, Sun } from 'lucide-svelte';
+  import { setThemePreference, themePreference } from '#lib/theme';
+
+  const choices = [
+    { value: 'light', label: 'Light', icon: Sun },
+    { value: 'dark', label: 'Dark', icon: Moon },
+    { value: 'system', label: 'System', icon: Monitor },
+  ] as const;
 </script>
 
-<label class="theme-toggle">
-  <SunMoon size={15} aria-hidden="true" />
-  <span class="sr-only">Color theme</span>
-  <select
-    value={$themePreference}
-    onchange={(event) => setThemePreference(parseThemePreference(event.currentTarget.value))}
-  >
-    <option value="system">System</option>
-    <option value="light">Light</option>
-    <option value="dark">Dark</option>
-  </select>
-</label>
+<div class="theme" role="radiogroup" aria-label="Color theme">
+  {#each choices as { value, label, icon: Icon } (value)}
+    <label title={`${label} theme`}>
+      <input
+        type="radio"
+        name="theme"
+        {value}
+        checked={$themePreference === value}
+        onchange={() => setThemePreference(value)}
+      />
+      <Icon size={15} aria-hidden="true" />
+      <span class="sr-only">{label}</span>
+    </label>
+  {/each}
+</div>
 
 <style>
-  .theme-toggle {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 0 9px;
-    border: 1px solid var(--border);
+  .theme {
+    display: flex;
+    padding: 2px;
     border-radius: 8px;
-    background: var(--surface);
-    color: var(--violet);
-    flex: none;
+    background: var(--sunken);
   }
-  .theme-toggle:focus-within {
-    border-color: var(--focus-ring);
-  }
-  select {
-    min-width: 0;
-    min-height: 34px;
-    padding: 0 2px;
-    border: 0;
-    background: transparent;
-    color: var(--ink);
-    font-size: 11px;
+  label {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 26px;
+    border-radius: 6px;
+    color: var(--ink-3);
     cursor: pointer;
   }
-  option {
+  label:hover {
+    color: var(--ink);
+  }
+  label:has(:checked) {
     background: var(--surface);
     color: var(--ink);
   }
-  @media (max-width: 700px) {
-    .theme-toggle {
-      gap: 4px;
-      padding: 0 7px;
-      min-height: 34px;
-    }
-    select {
-      font-size: 10px;
-      min-height: 32px;
-    }
+  label:has(:focus-visible) {
+    outline: 2px solid var(--ink);
+    outline-offset: 1px;
+  }
+  input {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    cursor: pointer;
   }
 </style>

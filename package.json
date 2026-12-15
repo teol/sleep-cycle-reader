@@ -44,6 +44,8 @@
   },
   "devDependencies": {
     "@electron/asar": "^3.4.1",
+    "@fontsource-variable/anybody": "^5.3.1",
+    "@fontsource-variable/mona-sans": "^5.3.1",
     "@opentelemetry/api": "^1.9.0",
     "@playwright/test": "^1.66.0",
     "@sveltejs/adapter-static": "^4.0.1",
