@@ -82,9 +82,12 @@ async function start() {
 
 app.setName(PRODUCT_NAME);
 // Tests override this location to use a disposable profile instead of real sleep data.
+// Development builds may apply unreleased migrations, so they never open the installed
+// application's database. A separate folder also gives them their own single-instance lock.
+const profileName = app.isPackaged ? PRODUCT_NAME : `${PRODUCT_NAME} (development)`;
 app.setPath(
   'userData',
-  resolve(process.env.SLEEP_CYCLE_USER_DATA_DIR || join(app.getPath('appData'), PRODUCT_NAME)),
+  resolve(process.env.SLEEP_CYCLE_USER_DATA_DIR || join(app.getPath('appData'), profileName)),
 );
 
 // Must happen before Electron is ready.

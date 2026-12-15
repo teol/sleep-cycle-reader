@@ -104,8 +104,10 @@ yarn start:electron
 
 `yarn package` builds installers for the current operating system in `release/`. Packaging stops if
 anything other than the application and its dependencies, such as a local export or database, would be
-included. The environment
-variables above configure the web server only.
+included. The environment variables above configure the web server only.
+
+Started from source, the application uses a separate `Sleep Cycle Reader (development)` data folder, so
+unreleased migrations never touch the installed application's database. Both can be open at once.
 
 ## Explore and compare
 
