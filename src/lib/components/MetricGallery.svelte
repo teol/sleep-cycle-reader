@@ -29,6 +29,7 @@
   let pointed = $state<number | null>(null);
   let enlarged = $state<string | null>(null);
   let gallery = $state<HTMLElement>();
+  let barHeight = $state(0);
 
   let nights = $derived(mainSleeps(points));
   let naps = $derived(points.length - nights.length);
@@ -113,8 +114,13 @@
 </script>
 
 {#if range}
-  <section class="gallery" aria-labelledby="gallery-title" bind:this={gallery}>
-    <div class="bar">
+  <section
+    class="gallery"
+    aria-labelledby="gallery-title"
+    bind:this={gallery}
+    style:--bar={`${barHeight}px`}
+  >
+    <div class="bar" bind:offsetHeight={barHeight}>
       <h2 id="gallery-title">All measurements</h2>
       <div class="groupings" role="group" aria-label="Group nights by">
         {#each groupings as item (item.id)}

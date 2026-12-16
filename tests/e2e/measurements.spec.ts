@@ -123,3 +123,32 @@ test('the chosen chart stays in place when the side panel reflows the charts', a
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect.poll(async () => Math.abs((await top()) - scrolled)).toBeLessThanOrEqual(2);
 });
+
+test('an enlarged chart starts below the sticky controls', async ({ page }) => {
+  await openTrends(page);
+  // The controls take one row, then two.
+  for (const size of [
+    { width: 1280, height: 720 },
+    { width: 390, height: 664 },
+  ]) {
+    await page.setViewportSize(size);
+    // The height of the controls is measured again one frame after a resize.
+    await expect
+      .poll(() =>
+        page.locator('.gallery').evaluate((gallery) => {
+          const bar = gallery.querySelector<HTMLElement>('.bar')!;
+          return gallery.style.getPropertyValue('--bar') === `${bar.offsetHeight}px`;
+        }),
+      )
+      .toBe(true);
+    const toggle = page.locator('[data-metric="onset"] header button');
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    const controls = (await page.locator('.gallery .bar').boundingBox())!;
+    const title = page.locator('[data-metric="onset"] header');
+    await expect
+      .poll(async () => (await title.boundingBox())!.y, { message: `${size.width}px` })
+      .toBeGreaterThanOrEqual(controls.y + controls.height);
+    await toggle.click();
+  }
+});
