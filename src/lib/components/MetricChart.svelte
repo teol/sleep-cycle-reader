@@ -341,6 +341,9 @@
 <style>
   article {
     min-width: 0;
+  }
+  article,
+  header {
     /* The sticky controls of the gallery wrap on narrow widths. */
     scroll-margin-top: calc(var(--bar, 0px) + 8px);
   }

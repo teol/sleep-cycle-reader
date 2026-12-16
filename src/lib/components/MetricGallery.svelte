@@ -108,9 +108,9 @@
   async function enlarge(id: string) {
     enlarged = enlarged === id ? null : id;
     await tick();
-    gallery
-      ?.querySelector(`[data-metric="${id}"] article`)
-      ?.scrollIntoView({ block: 'nearest', behavior: 'auto' });
+    // A chart taller than the view counts as in place wherever it starts: its title must show too.
+    for (const part of ['article', 'article > header'])
+      gallery?.querySelector(`[data-metric="${id}"] ${part}`)?.scrollIntoView({ block: 'nearest' });
   }
 </script>
 
