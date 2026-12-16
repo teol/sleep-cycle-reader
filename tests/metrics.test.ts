@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TrendPoint } from '../src/lib/contracts.js';
-import { average, axisFor, axisLabel, metricGroups } from '../src/lib/metrics.js';
+import { axisFor, axisLabel, metricGroups } from '../src/lib/metrics.js';
 import {
   mainSleeps,
   periodIndex,
@@ -46,8 +46,8 @@ describe('measurements', () => {
     ].map(([date, bed, wake]) =>
       night(date, { bedtime: `${date} ${bed}:00`, wakeTime: `${date} ${wake}:00` }),
     );
-    expect(metrics.bedtime.format(average(week, metrics.bedtime.value))).toBe('2:26 AM');
-    expect(metrics.wake.format(average(week, metrics.wake.value))).toBe('9:03 AM');
+    expect(metrics.bedtime.format(metrics.bedtime.average(week))).toBe('2:26 AM');
+    expect(metrics.wake.format(metrics.wake.average(week))).toBe('9:03 AM');
   });
 
   it('averages bedtimes across midnight', () => {
@@ -55,15 +55,44 @@ describe('measurements', () => {
       night('2024-01-02', { bedtime: '2024-01-01 23:00:00' }),
       night('2024-01-03', { bedtime: '2024-01-03 01:00:00' }),
     ];
-    expect(metrics.bedtime.format(average(nights, metrics.bedtime.value))).toBe('12:00 AM');
+    expect(metrics.bedtime.format(metrics.bedtime.average(nights))).toBe('12:00 AM');
+  });
+
+  it('averages bedtimes on either side of noon', () => {
+    const before = night('2024-01-01', {
+      bedtime: '2024-01-01 11:30:00',
+      wakeTime: '2024-01-01 19:30:00',
+    });
+    const after = night('2024-01-02', {
+      bedtime: '2024-01-02 12:30:00',
+      wakeTime: '2024-01-02 19:30:00',
+    });
+    const week = [before, after];
+    expect(metrics.bedtime.format(metrics.bedtime.average(week))).toBe('12:00 PM');
+    expect(metrics.wake.format(metrics.wake.average(week))).toBe('7:30 PM');
+    // Drawn around their mean, both days stay one hour apart instead of twenty-three.
+    const center = metrics.bedtime.average(week);
+    const [first, second] = week.map((item) => metrics.bedtime.average([item], center)!);
+    expect(second - first).toBeCloseTo(1);
+    expect([first, second].map(metrics.bedtime.format)).toEqual(['11:30 AM', '12:30 PM']);
+    expect(metrics.wake.format(metrics.wake.average([after], center))).toBe('7:30 PM');
+  });
+
+  it('gives bedtimes spread evenly around the clock a finite mean', () => {
+    const nights = [
+      night('2024-01-01', { bedtime: '2024-01-01 00:00:00' }),
+      night('2024-01-02', { bedtime: '2024-01-01 12:00:00' }),
+    ];
+    expect(Number.isFinite(metrics.bedtime.average(nights))).toBe(true);
+    expect(metrics.bedtime.average([])).toBeNull();
   });
 
   it('never counts a missing value as zero', () => {
     const nights = [night('2024-01-01', { steps: 4000 }), night('2024-01-02')];
-    expect(average(nights, metrics.steps.value)).toBe(4000);
-    expect(average(nights, metrics.light.value)).toBeNull();
+    expect(metrics.steps.average(nights)).toBe(4000);
+    expect(metrics.light.average(nights)).toBeNull();
     expect(metrics.light.format(null)).toBe('Not recorded');
-    expect(average([night('2024-01-01', { coughing: 0 })], metrics.coughing.value)).toBe(0);
+    expect(metrics.coughing.average([night('2024-01-01', { coughing: 0 })])).toBe(0);
   });
 
   it('builds round axes that contain every value', () => {

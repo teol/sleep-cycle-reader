@@ -1,6 +1,6 @@
 import type { TrendPoint } from './contracts.js';
 import { duration, numberLabel } from './format.js';
-import { clockLabel, nightSpan } from './sky.js';
+import { clockLabel, meanNight } from './sky.js';
 
 /** Bars measure an amount from zero, dots a position in time, spans a whole night on the clock. */
 export type MetricShape = 'bar' | 'line' | 'span';
@@ -11,8 +11,11 @@ export interface Metric {
   title: string;
   shape: MetricShape;
   scale: MetricScale;
-  /** Null when the night has no such measurement, which is never the same as zero. */
-  value: (night: TrendPoint) => number | null;
+  /**
+   * Mean of the recorded values, null without any: a missing value is never the same as zero.
+   * Clock positions are averaged around the clock and placed near `around`, a bedtime.
+   */
+  average: (nights: TrendPoint[], around?: number | null) => number | null;
   format: (value: number | null) => string;
   /** Names of the two extremes in the enlarged chart. */
   extremes: [low: string, high: string];
@@ -22,6 +25,15 @@ export interface MetricGroup {
   metrics: Metric[];
 }
 
+type Amount = Exclude<keyof TrendPoint, 'id' | 'date' | 'bedtime' | 'wakeTime'>;
+const meanOf =
+  (key: Amount): Metric['average'] =>
+  (nights) => {
+    const recorded = nights.map((night) => night[key]).filter((value) => value !== null);
+    return recorded.length
+      ? recorded.reduce((sum, value) => sum + value, 0) / recorded.length
+      : null;
+  };
 const percent = (value: number | null) => numberLabel(value, '%');
 const clock = (value: number | null) => (value === null ? 'Not recorded' : clockLabel(value));
 const amount =
@@ -42,7 +54,7 @@ export const metricGroups: MetricGroup[] = [
         title: 'Regularity',
         shape: 'span',
         scale: 'clock',
-        value: (night) => night.regularity,
+        average: meanOf('regularity'),
         format: percent,
         extremes: least,
       },
@@ -51,7 +63,7 @@ export const metricGroups: MetricGroup[] = [
         title: 'Bedtime',
         shape: 'line',
         scale: 'clock',
-        value: (night) => nightSpan(night)?.start ?? null,
+        average: (nights, around) => meanNight(nights, around)?.start ?? null,
         format: clock,
         extremes: earliest,
       },
@@ -60,7 +72,7 @@ export const metricGroups: MetricGroup[] = [
         title: 'Wake time',
         shape: 'line',
         scale: 'clock',
-        value: (night) => nightSpan(night)?.end ?? null,
+        average: (nights, around) => meanNight(nights, around)?.end ?? null,
         format: clock,
         extremes: earliest,
       },
@@ -74,7 +86,7 @@ export const metricGroups: MetricGroup[] = [
         title: 'Sleep quality',
         shape: 'bar',
         scale: 'percent',
-        value: (night) => night.quality,
+        average: meanOf('quality'),
         format: percent,
         extremes: least,
       },
@@ -83,7 +95,7 @@ export const metricGroups: MetricGroup[] = [
         title: 'Time in bed',
         shape: 'bar',
         scale: 'duration',
-        value: (night) => night.inBed,
+        average: meanOf('inBed'),
         format: duration,
         extremes: shortest,
       },
@@ -92,7 +104,7 @@ export const metricGroups: MetricGroup[] = [
         title: 'Time asleep',
         shape: 'bar',
         scale: 'duration',
-        value: (night) => night.asleep,
+        average: meanOf('asleep'),
         format: duration,
         extremes: shortest,
       },
@@ -101,7 +113,7 @@ export const metricGroups: MetricGroup[] = [
         title: 'Time to fall asleep',
         shape: 'line',
         scale: 'duration',
-        value: (night) => night.onset,
+        average: meanOf('onset'),
         format: duration,
         extremes: shortest,
       },
@@ -115,7 +127,7 @@ export const metricGroups: MetricGroup[] = [
         title: 'Snoring time',
         shape: 'bar',
         scale: 'duration',
-        value: (night) => night.snoring,
+        average: meanOf('snoring'),
         format: duration,
         extremes: shortest,
       },
@@ -124,7 +136,7 @@ export const metricGroups: MetricGroup[] = [
         title: 'Breathing disruptions',
         shape: 'bar',
         scale: 'number',
-        value: (night) => night.breathing,
+        average: meanOf('breathing'),
         format: amount(' / hour', 1),
         extremes: least,
       },
@@ -133,7 +145,7 @@ export const metricGroups: MetricGroup[] = [
         title: 'Coughing',
         shape: 'bar',
         scale: 'number',
-        value: (night) => night.coughing,
+        average: meanOf('coughing'),
         format: amount(' / hour', 2),
         extremes: least,
       },
@@ -142,7 +154,7 @@ export const metricGroups: MetricGroup[] = [
         title: 'Ambient noise',
         shape: 'bar',
         scale: 'number',
-        value: (night) => night.noise,
+        average: meanOf('noise'),
         format: amount(' dB', 1),
         extremes: least,
       },
@@ -156,7 +168,7 @@ export const metricGroups: MetricGroup[] = [
         title: 'Steps',
         shape: 'bar',
         scale: 'number',
-        value: (night) => night.steps,
+        average: meanOf('steps'),
         format: amount(),
         extremes: least,
       },
@@ -165,26 +177,13 @@ export const metricGroups: MetricGroup[] = [
         title: 'Ambient light',
         shape: 'bar',
         scale: 'number',
-        value: (night) => night.light,
+        average: meanOf('light'),
         format: amount(' lux', 2),
         extremes: least,
       },
     ],
   },
 ];
-
-/** Mean of the recorded values only. */
-export function average(nights: TrendPoint[], value: Metric['value']): number | null {
-  let sum = 0;
-  let count = 0;
-  for (const night of nights) {
-    const recorded = value(night);
-    if (recorded === null) continue;
-    sum += recorded;
-    count += 1;
-  }
-  return count ? sum / count : null;
-}
 
 export interface Axis {
   low: number;

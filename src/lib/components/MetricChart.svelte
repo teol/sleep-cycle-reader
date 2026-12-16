@@ -1,9 +1,9 @@
 <script lang="ts">
   import { Maximize2, Minimize2 } from 'lucide-svelte';
-  import { average, axisFor, axisLabel, type Metric } from '#lib/metrics';
+  import { axisFor, axisLabel, type Metric } from '#lib/metrics';
   import { dayLabel } from '#lib/format';
   import { periodLabel, periodTick, type PeriodWindow } from '#lib/periods';
-  import { clockLabel, nightSpan, qualityBand } from '#lib/sky';
+  import { clockLabel, meanNight, qualityBand } from '#lib/sky';
 
   let {
     metric,
@@ -33,21 +33,22 @@
   // The keyboard resumes from the last period reached, once nothing is highlighted.
   let place = $state<number | null>(null);
 
-  const bedtime: Metric['value'] = (night) => nightSpan(night)?.start ?? null;
-  const wake: Metric['value'] = (night) => nightSpan(night)?.end ?? null;
   let isSpan = $derived(metric.shape === 'span');
 
+  let usual = $derived(meanNight(range.nights));
+  /** Places every clock position of this chart on the same side of noon. */
+  let around = $derived(usual?.start ?? null);
+  let mean = $derived(metric.average(range.nights, around));
   let columns = $derived(
-    range.periods.map((period) => ({
-      period,
-      value: average(period.nights, metric.value),
-      start: isSpan ? average(period.nights, bedtime) : null,
-      end: isSpan ? average(period.nights, wake) : null,
-    })),
-  );
-  let mean = $derived(average(range.nights, metric.value));
-  let usual = $derived(
-    isSpan ? { start: average(range.nights, bedtime), end: average(range.nights, wake) } : null,
+    range.periods.map((period) => {
+      const span = isSpan ? meanNight(period.nights, around) : null;
+      return {
+        period,
+        value: metric.average(period.nights, around),
+        start: span?.start ?? null,
+        end: span?.end ?? null,
+      };
+    }),
   );
   const recorded = (value: number | null): value is number => value !== null;
   let axis = $derived(
@@ -141,7 +142,7 @@
   let extremes = $derived.by(() => {
     if (!expanded) return [];
     const sorted = range.nights
-      .map((night) => ({ night, value: metric.value(night) }))
+      .map((night) => ({ night, value: metric.average([night], around) }))
       .filter((entry): entry is typeof entry & { value: number } => entry.value !== null)
       .sort((a, b) => a.value - b.value);
     if (sorted.length < 2) return [];
@@ -197,7 +198,9 @@
       <span>{[hoursOf(current), periodLabel(current.period)].filter(Boolean).join(' · ')}</span>
     {:else}
       <strong>{metric.format(mean)}</strong>
-      {#if mean !== null}<span>{['average', hoursOf(usual)].filter(Boolean).join(' · ')}</span>{/if}
+      {#if mean !== null}<span
+          >{['average', isSpan ? hoursOf(usual) : ''].filter(Boolean).join(' · ')}</span
+        >{/if}
     {/if}
   </p>
   <div class="canvas" bind:clientWidth={width} bind:clientHeight={height}>
@@ -277,7 +280,7 @@
           {/if}
         {/if}
       {/each}
-      {#each usual ? [usual.start, usual.end] : [mean] as value, index (index)}
+      {#each isSpan ? [usual?.start ?? null, usual?.end ?? null] : [mean] as value, index (index)}
         {#if value !== null && range.nights.length > 1}
           <line x1={left} x2={right} y1={y(value)} y2={y(value)} class="mean" />
         {/if}

@@ -43,6 +43,31 @@ export function usualNight(spans: NightSpan[]): NightSpan | null {
   };
 }
 
+const nearest = (hour: number, center: number) => hour - 24 * Math.round((hour - center) / 24);
+
+/**
+ * Mean night on the clock, where 11:30 AM and 12:30 PM are one hour apart although the position of
+ * a span restarts at noon. `around` picks the side of noon to draw it on: the one closest to that
+ * hour, so several means share one axis.
+ */
+export function meanNight(
+  nights: { bedtime: string; wakeTime: string }[],
+  around: number | null = null,
+): NightSpan | null {
+  const spans = nights.map(nightSpan).filter((span) => span !== null);
+  if (!spans.length) return null;
+  const turn = (2 * Math.PI) / 24;
+  const across = spans.reduce((sum, span) => sum + Math.cos(span.start * turn), 0);
+  const along = spans.reduce((sum, span) => sum + Math.sin(span.start * turn), 0);
+  // Bedtimes spread evenly around the clock point nowhere: they are averaged as a usual night.
+  const center =
+    Math.hypot(across, along) < spans.length * 1e-6 ? 12 : Math.atan2(along, across) / turn;
+  const mean = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+  const start = nearest(mean(spans.map((span) => nearest(span.start, center))), around ?? 12);
+  // Durations do not depend on the side of noon.
+  return { start, end: start + mean(spans.map((span) => span.end - span.start)) };
+}
+
 /**
  * Whole hours shown by the chart. Rare sessions such as naps would squash every other night, so
  * the window follows the bulk of the data; callers clamp and report what extends beyond it.
@@ -55,8 +80,8 @@ export function skyWindow(spans: NightSpan[]): NightSpan {
 }
 
 export function clockLabel(hoursAfterNoon: number, withMinutes = true): string {
-  const minutes = Math.round(hoursAfterNoon * 60) + 12 * 60;
-  const hour = Math.floor(minutes / 60) % 24;
+  const minutes = (((Math.round(hoursAfterNoon * 60) + 12 * 60) % 1440) + 1440) % 1440;
+  const hour = Math.floor(minutes / 60);
   const suffix = hour >= 12 ? 'PM' : 'AM';
   const minute = withMinutes ? `:${String(minutes % 60).padStart(2, '0')}` : '';
   return `${hour % 12 || 12}${minute} ${suffix}`;
