@@ -12,6 +12,7 @@ import { appOptionsSchema, configurationError } from './config.js';
 import { openDatabase } from './database.js';
 import { dashboard, findNight, options as filterChoices } from './dashboard.js';
 import { ImportError, importSleepCsv, importSleepFile, MAX_CSV_BYTES } from './import.js';
+import { registerUpdateRoutes, type UpdateService } from './updates.js';
 
 export interface AppOptions {
   databasePath?: string;
@@ -20,6 +21,8 @@ export interface AppOptions {
   logger?: FastifyServerOptions['logger'];
   /** Additional permitted Origin port; the development UI also uses 5173. */
   appPort?: number;
+  /** Only the desktop application can update itself. */
+  updates?: UpdateService;
 }
 
 function loopbackHost(host: string): boolean {
@@ -76,7 +79,7 @@ export async function createApp(options: AppOptions = {}) {
         return reply.code(403).send({ error: 'Origin is not allowed.' });
       if (
         request.method === 'POST' &&
-        request.routeOptions.url === '/api/import' &&
+        request.routeOptions.url?.startsWith('/api/') &&
         request.headers['x-requested-with'] !== 'sleep-cycle-reader'
       ) {
         return reply.code(403).send({ error: 'X-Requested-With: sleep-cycle-reader is required.' });
@@ -143,6 +146,7 @@ export async function createApp(options: AppOptions = {}) {
       if (!file) throw new ImportError('Upload exactly one CSV file.');
       return importSleepCsv(db, file);
     });
+    registerUpdateRoutes(app, settings.updates);
     if (settings.staticDir) {
       await app.register(fastifyStatic, {
         root: resolve(settings.staticDir),

@@ -64,7 +64,12 @@ linux:
     - target: deb
       arch: [x64]
 
-publish: null
+# Where the installed application looks for updates. It also makes electron-builder write the
+# latest*.yml files that describe a release; release.yml uploads everything itself.
+publish:
+  provider: github
+  owner: teol
+  repo: sleep-cycle-reader
 
 # Fails the build if anything but the application and its dependencies was packaged.
 afterPack: ./scripts/verify-package.mjs

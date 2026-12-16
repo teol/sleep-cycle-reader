@@ -1,6 +1,6 @@
 import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { _electron, expect, test } from '@playwright/test';
 import { browserCsv } from '../fixtures/browser.js';
 
@@ -66,6 +66,29 @@ test('imports nights and keeps them and the theme after a restart', async () => 
       ?.click();
   });
   await expect(first.page.getByRole('heading', { name: 'Sleep journal' })).toBeVisible();
+
+  // Opening the settings does not check for updates: the request list below must stay empty.
+  await first.app.evaluate(({ Menu }) => {
+    Menu.getApplicationMenu()
+      ?.items.flatMap((item) => item.submenu?.items ?? [])
+      .find((item) => item.label === 'Settings…')
+      ?.click();
+  });
+  const settings = first.page.getByRole('dialog', { name: 'Settings' });
+  // The local build was not installed by an installer. On Linux, electron-builder only marks the
+  // unpacked folder as updatable when it also makes the deb.
+  const executable = process.env.ELECTRON_APP_PATH;
+  const updatable =
+    executable &&
+    (process.platform !== 'linux' ||
+      existsSync(join(dirname(executable), 'resources', 'package-type')));
+  await expect(
+    settings.getByText(
+      updatable ? 'Updates have not been checked yet.' : 'This copy does not update itself.',
+    ),
+  ).toBeVisible();
+  await first.page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
 
   // Bypass the size check of the interface to reach the service's own limit.
   const oversized = await first.page.evaluate(async () => {

@@ -112,7 +112,7 @@ test('the header stays clear of the Windows caption buttons at every width', asy
   });
   await page.goto('/');
   await importSamples(page);
-  for (const width of [380, 460, 760, 761, 860, 861, 1280]) {
+  for (const width of [380, 460, 760, 761, 900, 901, 1280]) {
     await page.setViewportSize({ width, height: 800 });
     const button = (await page.getByRole('button', { name: 'Import', exact: true }).boundingBox())!;
     expect(button.x + button.width, `${width}px`).toBeLessThanOrEqual(width - captions);

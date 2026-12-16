@@ -2,6 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
+import type { UpdateService } from './updates.js';
 
 /** Both server/ (tsx, tests) and dist/ (production bundle) sit directly under the project root. */
 export const projectRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -37,6 +38,7 @@ export const appOptionsSchema = z
     staticDir: filePath.optional(),
     logger: z.union([z.boolean(), z.record(z.string(), z.unknown())]).optional(),
     appPort: port.default(3210),
+    updates: z.custom<UpdateService>().optional(),
   })
   .strict();
 
