@@ -77,17 +77,25 @@ export interface Summary {
   efficiency: number | null;
   goalNights: number;
 }
-export interface TrendPoint {
-  id: string;
-  date: string;
-  bedtime: string;
-  wakeTime: string;
-  quality: number;
-  asleep: number;
-  inBed: number;
-  regularity: number | null;
-  snoring: number;
-}
+/** What the charts need from every night in scope; the full record is loaded when one is opened. */
+export const trendFields = [
+  'id',
+  'date',
+  'bedtime',
+  'wakeTime',
+  'quality',
+  'asleep',
+  'inBed',
+  'onset',
+  'regularity',
+  'snoring',
+  'coughing',
+  'breathing',
+  'noise',
+  'light',
+  'steps',
+] as const satisfies ReadonlyArray<keyof SleepNight>;
+export type TrendPoint = Pick<SleepNight, (typeof trendFields)[number]>;
 export interface WeekdayPoint {
   /** Monday = 0, Sunday = 6. */
   day: number;

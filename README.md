@@ -117,6 +117,12 @@ unreleased migrations never touch the installed application's database. Both can
 - **Journal** lists nights with sorting and paging.
 - **Trends** plots time asleep and quality on the same dates, and averages by wake day. Histories
   longer than 45 nights also get a 14-day average.
+  Below, **All measurements** draws the charts of the Sleep Cycle statistics tab: regularity, bedtime,
+  wake time, quality, time in bed, time asleep, time to fall asleep, snoring, breathing disruptions,
+  coughing, noise, steps and light. Group them by day, week or month, or fit all nights in view.
+  Pointing at one chart shows the same date in every other; choosing a month or a week looks closer,
+  and choosing a day opens its night. Dashed lines are averages of the dates shown. These charts count
+  one sleep per wake date, the longest, so a nap does not shift the averages.
 - **Compare** ranks recorded conditions and compares two groups of nights.
 
 Choose a night anywhere to open its details beside the view; the left and right arrow keys move to the

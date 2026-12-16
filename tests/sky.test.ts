@@ -45,6 +45,8 @@ describe('night chart geometry', () => {
     expect(clockLabel(11.9999)).toBe('12:00 AM');
     expect(clockLabel(19.5)).toBe('7:30 AM');
     expect(clockLabel(25, false)).toBe('1 PM');
+    expect(clockLabel(-0.5)).toBe('11:30 AM');
+    expect(clockLabel(-13)).toBe('11:00 PM');
   });
 
   it('splits quality at 60 and 80', () => {

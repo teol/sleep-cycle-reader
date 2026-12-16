@@ -13,6 +13,8 @@ export default defineConfig({
         'src/lib/format.ts',
         'src/lib/filters.ts',
         'src/lib/comparison-format.ts',
+        'src/lib/metrics.ts',
+        'src/lib/periods.ts',
       ],
       exclude: ['server/index.ts', 'electron/main.ts'],
       reporter: ['text', 'html', 'lcov'],

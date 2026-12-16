@@ -1,10 +1,12 @@
 import { asc, eq } from 'drizzle-orm';
-import type {
-  DashboardQuery,
-  DashboardResponse,
-  OptionsQuery,
-  SleepNight,
-  Summary,
+import {
+  trendFields,
+  type DashboardQuery,
+  type DashboardResponse,
+  type OptionsQuery,
+  type SleepNight,
+  type Summary,
+  type TrendPoint,
 } from '../src/lib/contracts.js';
 import type { FilterOptions } from '../src/lib/filters.js';
 import { filterNights, filterOptions, mean, weekday, weekdayLabels } from './conditions.js';
@@ -60,17 +62,7 @@ export function dashboard(db: SleepDatabase, query: DashboardQuery): DashboardRe
     (a, b) => compare(a[field], b[field], query.order) || compare(a.id, b.id),
   );
   const trend = filtered.map(
-    ({ id, date, bedtime, wakeTime, quality, asleep, inBed, regularity, snoring }) => ({
-      id,
-      date,
-      bedtime,
-      wakeTime,
-      quality,
-      asleep,
-      inBed,
-      regularity,
-      snoring,
-    }),
+    (night) => Object.fromEntries(trendFields.map((key) => [key, night[key]])) as TrendPoint,
   );
   const weekdays = weekdayLabels.map((label, day) => {
     const group = filtered.filter((night) => weekday(night) === day);
