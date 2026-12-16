@@ -152,3 +152,25 @@ test('an enlarged chart starts below the sticky controls', async ({ page }) => {
     await toggle.click();
   }
 });
+
+test('paging back to the latest nights follows them again after an import', async ({ page }) => {
+  await openTrends(page);
+  const gallery = page.getByRole('region', { name: 'All measurements' });
+  await gallery.getByRole('button', { name: 'Earlier nights' }).click();
+  await expect(gallery.getByText('Jan 8 – Jan 21, 2024')).toBeVisible();
+  await gallery.getByRole('button', { name: 'Later nights' }).click();
+  await expect(gallery.getByText('Jan 22 – Feb 4, 2024')).toBeVisible();
+
+  // Served in memory: the imported nights are shared with the other tests and must not change.
+  await page.route('**/api/dashboard**', async (route) => {
+    const body = (await (await route.fetch()).json()) as DashboardResponse;
+    const added = { ...body.trend.at(-1)!, id: 'added', date: '2024-02-10' };
+    await route.fulfill({ json: { ...body, trend: [...body.trend, added] } });
+  });
+  await page.getByLabel('Choose a Sleep Cycle CSV export').setInputFiles({
+    name: 'synthetic.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(browserCsv),
+  });
+  await expect(gallery.getByText('Jan 28 – Feb 10, 2024')).toBeVisible();
+});

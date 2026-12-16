@@ -46,14 +46,15 @@
     return start === end ? dayLabel(start) : dateRange(start, end > latest ? latest : end);
   });
 
-  function show(next: Grouping, date = anchor) {
+  /** Another grouping alone keeps its place in time, even through All. */
+  function regroup(next: Grouping) {
     grouping = next;
-    anchor = date;
     pointed = null;
   }
-  function move(date: string | null) {
-    anchor = date;
-    pointed = null;
+  function show(next: Grouping, date: string | null) {
+    regroup(next);
+    // Back at the end, the charts follow the nights of the next import again.
+    anchor = periodWindow(nights, next, date)?.next ? date : null;
   }
   function choose(index: number) {
     const period = range?.periods.find((item) => item.index === index);
@@ -127,7 +128,7 @@
           <button
             aria-pressed={grouping === item.id}
             title={item.name}
-            onclick={() => show(item.id)}>{item.label}</button
+            onclick={() => regroup(item.id)}>{item.label}</button
           >
         {/each}
       </div>
@@ -138,7 +139,7 @@
             aria-label="Earlier nights"
             title="Earlier nights"
             disabled={!range.previous}
-            onclick={() => move(range.previous)}><ChevronLeft size={16} /></button
+            onclick={() => show(grouping, range.previous)}><ChevronLeft size={16} /></button
           >
         {/if}
         <p role="status">{shown}</p>
@@ -148,7 +149,7 @@
             aria-label="Later nights"
             title="Later nights"
             disabled={!range.next}
-            onclick={() => move(range.next)}><ChevronRight size={16} /></button
+            onclick={() => show(grouping, range.next)}><ChevronRight size={16} /></button
           >
         {/if}
       </div>
