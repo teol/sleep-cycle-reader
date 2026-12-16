@@ -64,6 +64,45 @@
         period.end,
       );
   }
+  // The side panel changes the number of columns, which moves every chart: the one being read keeps
+  // its place on screen. `settled` is the width `reading` was measured at.
+  let chosen: string | null = null;
+  let reading: { chart: HTMLElement; top: number } | null = null;
+  let settled = 0;
+  function remember() {
+    const view = gallery?.closest('.view');
+    // Scrolling reported between a new width and its correction would record the moved position.
+    if (!gallery || !view || gallery.clientWidth !== settled) return;
+    const bounds = view.getBoundingClientRect();
+    const visible = [...gallery.querySelectorAll<HTMLElement>('[data-metric]')]
+      .map((chart) => ({ chart, box: chart.getBoundingClientRect() }))
+      .filter(({ box }) => box.bottom > bounds.top && box.top < bounds.bottom);
+    const found =
+      visible.find(({ chart }) => chart.dataset.metric === chosen) ??
+      visible.find(({ box }) => box.top >= bounds.top) ??
+      visible[0];
+    reading = found ? { chart: found.chart, top: found.box.top } : null;
+  }
+  $effect(() => {
+    const view = gallery?.closest('.view');
+    if (!gallery || !view) return;
+    const observer = new ResizeObserver(([entry]) => {
+      const width = entry.target.clientWidth;
+      // A hidden view has no width, and finds its place again when shown.
+      if (!width) return;
+      if (width !== settled && reading?.chart.isConnected)
+        view.scrollTop += reading.chart.getBoundingClientRect().top - reading.top;
+      settled = width;
+      remember();
+    });
+    observer.observe(gallery);
+    view.addEventListener('scroll', remember, { passive: true });
+    return () => {
+      observer.disconnect();
+      view.removeEventListener('scroll', remember);
+    };
+  });
+
   async function enlarge(id: string) {
     enlarged = enlarged === id ? null : id;
     await tick();
@@ -130,9 +169,17 @@
                 {highlighted}
                 expanded={enlarged === metric.id}
                 onhighlight={(index) => (pointed = index)}
-                onchoose={choose}
+                onchoose={(index) => {
+                  chosen = metric.id;
+                  remember();
+                  choose(index);
+                }}
                 onexpand={() => enlarge(metric.id)}
-                {onopen}
+                onopen={(id) => {
+                  chosen = metric.id;
+                  remember();
+                  onopen(id);
+                }}
               />
             </div>
           {/each}
@@ -152,6 +199,8 @@
   .gallery {
     container-type: inline-size;
     min-width: 0;
+    /* Positions are kept by the script: two corrections would add up. */
+    overflow-anchor: none;
   }
   .bar {
     position: sticky;

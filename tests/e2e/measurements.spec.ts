@@ -101,3 +101,25 @@ test('a missing measurement is neither drawn nor counted as zero', async ({ page
     ),
   ).toBe(true);
 });
+
+test('the chosen chart stays in place when the side panel reflows the charts', async ({ page }) => {
+  await openTrends(page);
+  // Four columns without the panel, two with it.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const steps = chart(page, 'Steps');
+  const top = async () => Math.round((await steps.boundingBox())!.y);
+  await steps.scrollIntoViewIfNeeded();
+  const before = await top();
+  await steps.click({ position: { x: 5, y: 60 } });
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await expect.poll(async () => Math.abs((await top()) - before)).toBeLessThanOrEqual(2);
+
+  // Scrolling while reading moves the reference: closing must not go back to the first one.
+  await page.getByRole('region', { name: 'All measurements' }).hover();
+  await page.mouse.wheel(0, -150);
+  await expect.poll(async () => (await top()) - before).toBeGreaterThan(100);
+  const scrolled = await top();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect.poll(async () => Math.abs((await top()) - scrolled)).toBeLessThanOrEqual(2);
+});
