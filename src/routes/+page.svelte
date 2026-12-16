@@ -10,6 +10,7 @@
   import SleepSky from '#lib/components/SleepSky.svelte';
   import Journal from '#lib/components/Journal.svelte';
   import SleepChart from '#lib/components/SleepChart.svelte';
+  import MetricGallery from '#lib/components/MetricGallery.svelte';
   import WeekdayChart from '#lib/components/WeekdayChart.svelte';
   import ComparisonPanel from '#lib/components/ComparisonPanel.svelte';
   import FilterEditor from '#lib/components/FilterEditor.svelte';
@@ -459,8 +460,11 @@
           <div class="view" hidden={view !== 'trends'} aria-busy={loading}>
             <div class="trends">
               <h1 class="view-title">Trends</h1>
-              <SleepChart points={data.trend} />
-              <WeekdayChart points={data.weekdays} />
+              <div class="long-run">
+                <SleepChart points={data.trend} />
+                <WeekdayChart points={data.weekdays} />
+              </div>
+              <MetricGallery points={data.trend} openId={detailId} onopen={openNight} />
               <p class="note">
                 The 8-hour target is a personal goal, not medical advice. Look at many nights rather
                 than one score.
@@ -610,15 +614,17 @@
   }
   .trends {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 270px;
-    grid-template-rows: auto minmax(0, 1fr) auto;
-    gap: 12px 52px;
-    min-height: 100%;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
     padding: 14px var(--gutter) 22px;
   }
-  .trends h1,
-  .trends .note {
-    grid-column: 1 / -1;
+  .long-run {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 270px;
+    gap: 12px 52px;
+    /* Leaves the controls of the measurements in sight below, as an invitation to scroll. */
+    min-height: calc(100dvh - var(--tabs) - var(--header) - 160px);
+    padding-bottom: 12px;
   }
   .note {
     color: var(--ink-3);
@@ -746,9 +752,9 @@
       border-top: 1px solid var(--line);
       box-shadow: var(--shadow);
     }
-    .trends {
+    .long-run {
       grid-template-columns: minmax(0, 1fr);
-      grid-template-rows: none;
+      min-height: 0;
     }
   }
   @media (max-width: 760px) {
