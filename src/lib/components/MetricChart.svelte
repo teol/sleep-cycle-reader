@@ -192,7 +192,7 @@
     >
   </header>
   <!-- Doubles as the tooltip: pointing at one chart updates the figure of every chart. -->
-  <p class="figure" class:lit={current}>
+  <p class="figure">
     {#if current}
       <strong>{current.period.nights.length ? metric.format(current.value) : 'No night'}</strong>
       <span>{[hoursOf(current), periodLabel(current.period)].filter(Boolean).join(' · ')}</span>
