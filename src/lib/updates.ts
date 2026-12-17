@@ -23,21 +23,30 @@ async function follow(request: Promise<UpdateState>): Promise<void> {
     const next = await request;
     state.set(next);
     failure.set('');
-    clearTimeout(timer);
-    if (busy(next)) timer = setTimeout(() => void follow(api.updates()), POLL_INTERVAL);
   } catch (cause) {
     failure.set(cause instanceof Error ? cause.message : 'Updates are not available right now.');
   }
+  // Also after a failure: the step goes on in the service, and only its end gives control back.
+  clearTimeout(timer);
+  if (busy(get(state))) timer = setTimeout(() => void follow(api.updates()), POLL_INTERVAL);
 }
 
-/** Does nothing while a step is running or where the application cannot update itself. */
+let requesting = false;
+
+/** Does nothing while a step is requested or running, or where the application cannot update itself. */
 export async function runUpdate(action: UpdateAction): Promise<void> {
-  if (!get(state)) await follow(api.updates());
-  const current = get(state);
-  if (!current?.supported || busy(current)) return;
-  // An update that is already downloaded only has to be installed.
-  if (action === 'check' && current.phase === 'ready') return;
-  await follow(api.update(action));
+  if (requesting) return;
+  requesting = true;
+  try {
+    if (!get(state)) await follow(api.updates());
+    const current = get(state);
+    if (!current?.supported || busy(current)) return;
+    // An update that is already downloaded only has to be installed.
+    if (action === 'check' && current.phase === 'ready') return;
+    await follow(api.update(action));
+  } finally {
+    requesting = false;
+  }
 }
 
 /** Off unless chosen: the application otherwise makes no network request of its own. */

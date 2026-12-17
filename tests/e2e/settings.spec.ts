@@ -1,5 +1,6 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import type { UpdateState } from '../../src/lib/contracts.js';
+import { browserCsv } from '../fixtures/browser.js';
 
 type Desktop = Extract<UpdateState, { supported: true }>;
 
@@ -87,4 +88,75 @@ test('checking at startup is a choice, and shows its result on the settings butt
   expect(await page.evaluate(() => localStorage.getItem('sleep-cycle-reader:check-updates'))).toBe(
     null,
   );
+});
+
+test('following an update survives a poll that fails', async ({ page }) => {
+  const { state } = await desktopUpdates(page, { phase: 'available', latestVersion: '0.2.0' });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Settings, update available' }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByRole('button', { name: 'Download' }).click();
+  await expect(settings.getByRole('progressbar')).toBeVisible();
+
+  const unavailable = (route: Route) =>
+    route.fulfill({ status: 500, json: { error: 'Synthetic failure.' } });
+  await page.route('**/api/updates', unavailable);
+  await expect(settings.getByRole('alert')).toHaveText('Synthetic failure.');
+  state.phase = 'ready';
+  await page.unroute('**/api/updates', unavailable);
+  await expect(settings.getByRole('button', { name: 'Restart and install' })).toBeVisible();
+  await expect(settings.getByRole('alert')).toHaveCount(0);
+});
+
+const send = (page: Page, name: string) =>
+  page.evaluate((detail) => window.dispatchEvent(new CustomEvent('app-command', { detail })), name);
+
+test('overlapping requests check for updates once', async ({ page }) => {
+  const { actions } = await desktopUpdates(page);
+  // The menu opens the window and checks, while the page checks by itself at startup.
+  await page.addInitScript(() => {
+    localStorage.setItem('sleep-cycle-reader:check-updates', 'startup');
+    window.addEventListener('app-ready', () =>
+      window.dispatchEvent(new CustomEvent('app-command', { detail: 'updates' })),
+    );
+  });
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  await page.route('**/api/updates/check', async (route) => {
+    await held;
+    await route.fallback();
+  });
+  const checks: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST') checks.push(request.url());
+  });
+  await page.goto('/');
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await expect(settings).toBeVisible();
+  await expect.poll(() => checks.length).toBeGreaterThan(0);
+  await send(page, 'updates');
+  answer();
+  await expect(settings.getByRole('status')).toHaveText('Version 0.2.0 is available.');
+  expect(checks).toHaveLength(1);
+  expect(actions).toEqual(['check']);
+});
+
+test('the search command of the menu leaves the settings for the search field', async ({
+  page,
+}) => {
+  await page.goto('/');
+  // The field only exists when there are nights to search.
+  await page.getByLabel('Choose a Sleep Cycle CSV export').setInputFiles({
+    name: 'synthetic.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(browserCsv),
+  });
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const settings = page.getByRole('dialog', { name: 'Settings' });
+  await expect(settings).toBeVisible();
+  const search = page.getByLabel('Search sleep notes or city');
+  await expect(search).toBeAttached();
+  await send(page, 'search');
+  await expect(settings).toBeHidden();
+  await expect(search).toBeFocused();
 });

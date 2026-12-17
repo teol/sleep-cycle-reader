@@ -341,7 +341,8 @@
       if (name === 'updates') void runUpdate('check');
       if (settingsOpen) return;
       if (name === 'import') chooseFile();
-      else if (name === 'search') searchInput?.focus();
+      // Nothing behind the settings can take the focus until they have closed.
+      else if (name === 'search') void tick().then(() => searchInput?.focus());
       else {
         const target = views.find((item) => item.id === name);
         if (target) showView(target.id);
