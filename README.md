@@ -32,6 +32,27 @@ first time. Compare the file with `SHA256SUMS` in the release if you want to che
 The desktop application opens no network port. Its database is separate from the web server's and
 starts empty.
 
+### Password
+
+Open **Settings** and choose **Set a password…** to encrypt the whole sleep database. The application
+then asks for the password each time it opens, and nothing can be read before. On macOS, where the
+application keeps running without a window, closing the window locks it too. You can also choose **Lock
+now**, or lock after 5, 15 or 60 minutes without using the application.
+
+- **Nobody can recover a forgotten password.** The locked screen then lets you start again with an empty
+  database, and import your export again. The encrypted one stays in the data folder as
+  `sleep-locked-<date>.sqlite`: to try it again, quit the application and give it back the name
+  `sleep.sqlite`.
+- **Only the database is encrypted.** Your CSV exports and any earlier backups stay readable: delete
+  them, or keep them somewhere safe. Traces of the previous database may also remain in the free space of
+  the disk, which only full-disk encryption (FileVault, BitLocker, LUKS) covers.
+- A password protects the files, not a running session: a malicious program on your computer can read
+  what an unlocked application shows.
+
+The database is encrypted with AEGIS-256, which also detects modifications. Its key is derived from the
+password with Argon2id (256 MiB, 3 passes), so each guess is slow and expensive; this is also why
+unlocking takes a moment. Versions older than this feature cannot open an encrypted database.
+
 ### Updates
 
 Open **Settings** (the gear button, or `Ctrl`/`Cmd`+`,`) and choose **Check for updates**. Nothing is
@@ -236,9 +257,10 @@ as for any download, but no sleep data and no identifier of your installation.
 - **Do not expose either server to your LAN or the Internet.** This is a single-user, loopback-only
   tool, not an authenticated multi-user service. Keep the bind address at `127.0.0.1`; do not add a
   public reverse proxy, tunnel, or port-forward.
-- **There is no application-level encryption at rest.** Anyone with access to the database or its
-  backups can read sensitive sleep history, notes, and location fields. Use appropriate OS account,
-  filesystem, and disk-encryption protections.
+- **The database is not encrypted until you [set a password](#password)**, which only the desktop
+  application offers. Without one, anyone with access to the database or its backups can read sensitive
+  sleep history, notes, and location fields. Use appropriate OS account, filesystem, and disk-encryption
+  protections.
 - Backups are manual. Stop the backend or quit the desktop application completely before copying the
   SQLite database to a secure location. Do not copy only the main database file while the process is writing: SQLite may have
   companion journal/WAL files. Restore a backup only while the backend is stopped as well.
@@ -253,7 +275,7 @@ as for any download, but no sleep data and no identifier of your installation.
 | Renderer | Svelte 5, SvelteKit 3 with `adapter-static` in SPA mode; Vite 8 and TypeScript 6.                              |
 | UI       | Tailwind CSS 4, DaisyUI 5, and local Lucide icons; charts and night details run in the browser.                |
 | Service  | Fastify 5 provides the HTTP API and serves static assets in production.                                        |
-| Storage  | Drizzle ORM over SQLite via native `better-sqlite3`, owned by the backend process.                             |
+| Storage  | Drizzle ORM over SQLite via `better-sqlite3-multiple-ciphers`, owned by the backend process.                   |
 | Desktop  | Electron hosts the same service in its main process and packages it with electron-builder.                     |
 | Boundary | A renderer-side HTTP adapter and shared TypeScript contracts keep Node.js and database code out of the client. |
 
@@ -316,8 +338,8 @@ Security updates have a separate group.
 
 - Import targets the supported Sleep Cycle CSV layout, not arbitrary CSV or every historic/future
   export format. Keep an original copy of your export.
-- The app is local and single-user: no cloud sync, automatic backups, authentication, or encrypted
-  database is provided. Imported records are not updated by duplicate imports.
+- The app is local and single-user: no cloud sync, automatic backups or user accounts are provided, and
+  the web server does not encrypt its database. Imported records are not updated by duplicate imports.
 - Timezone information cannot be recovered from the export; travel and daylight-saving transitions
   may be ambiguous. Missing measurements must not be interpreted as recorded zeros.
 - Automated checks do not replace manual accessibility testing. The Intel macOS

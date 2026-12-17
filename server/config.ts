@@ -39,6 +39,7 @@ export const appOptionsSchema = z
     logger: z.union([z.boolean(), z.record(z.string(), z.unknown())]).optional(),
     appPort: port.default(3210),
     updates: z.custom<UpdateService>().optional(),
+    protection: z.boolean().default(false),
   })
   .strict();
 

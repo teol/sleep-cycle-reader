@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { _electron, expect, test } from '@playwright/test';
@@ -166,4 +166,60 @@ test('menu commands chosen with no window open reach the next window', async () 
   const importing = await reopenWith('Import Sleep Data…');
   await importing.waitForEvent('filechooser');
   await app.close();
+});
+
+test('a password encrypts the nights on disk and is asked for at the next start', async () => {
+  const password = 'correct horse battery';
+  // Argon2id is slow by design, and more so on shared runners.
+  const slow = { timeout: 30_000 };
+  const readable = () =>
+    readdirSync(userData)
+      .filter((name) => name.startsWith('sleep'))
+      .filter((name) => {
+        const content = readFileSync(join(userData, name));
+        return content.includes('Quiet Harbor') || content.includes('SQLite format 3');
+      });
+
+  const first = await launch();
+  await first.page.getByLabel('Choose a Sleep Cycle CSV export').setInputFiles({
+    name: 'synthetic.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(browserCsv),
+  });
+  await expect(first.page.locator('.results-status')).toHaveText('35 nights');
+  expect(readable()).not.toEqual([]);
+  await first.page.getByRole('button', { name: 'Settings', exact: true }).click();
+  const settings = first.page.getByRole('dialog', { name: 'Settings' });
+  await settings.getByRole('button', { name: 'Set a password…' }).click();
+  await settings.getByLabel('New password', { exact: true }).fill(password);
+  await settings.getByLabel('Repeat the new password').fill(password);
+  await settings.getByRole('button', { name: 'Encrypt my data' }).click();
+  await expect(settings.getByText('Your sleep data is now encrypted.')).toBeVisible(slow);
+  expect(readable()).toEqual([]);
+  await first.app.close();
+  expect(readdirSync(userData).filter((name) => name.startsWith('sleep'))).toEqual([
+    'sleep.sqlite',
+  ]);
+
+  const second = await launch();
+  const field = second.page.getByRole('textbox', { name: 'Password', exact: true });
+  await expect(field).toBeVisible();
+  expect(await second.page.evaluate(async () => (await fetch('/api/dashboard')).status)).toBe(423);
+  await field.fill('not the password');
+  await field.press('Enter');
+  await expect(second.page.getByRole('alert')).toHaveText('That password is not correct.', slow);
+  await field.fill(password);
+  await field.press('Enter');
+  await expect(second.page.locator('.results-status')).toHaveText('35 nights', slow);
+
+  if (process.platform === 'darwin') {
+    // The application outlives its window, but not the access to the nights.
+    await second.page.close();
+    const opened = second.app.waitForEvent('window');
+    await second.app.evaluate(({ app }) => app.emit('activate'));
+    await expect(
+      (await opened).getByRole('textbox', { name: 'Password', exact: true }),
+    ).toBeVisible();
+  }
+  await second.app.close();
 });

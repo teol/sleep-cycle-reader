@@ -80,8 +80,21 @@ function createWindow() {
   });
   window.on('closed', () => {
     if (mainWindow === window) mainWindow = undefined;
+    lock();
   });
   void window.loadURL(`${APP_ORIGIN}/`);
+}
+
+/** On macOS the application outlives its window: opening another one asks for the password again. */
+function lock() {
+  // Refused without a password, and useless while quitting: the database is closed anyway.
+  service
+    ?.inject({
+      method: 'POST',
+      url: '/api/protection/lock',
+      headers: { host: 'localhost', 'x-requested-with': 'sleep-cycle-reader' },
+    })
+    .catch(() => {});
 }
 
 function showWindow() {
@@ -234,6 +247,7 @@ async function start() {
     databasePath: join(app.getPath('userData'), 'sleep.sqlite'),
     staticDir: resolve(projectRoot, 'build'),
     updates: updateService(),
+    protection: true,
   });
   protocol.handle(APP_SCHEME, createProtocolHandler(service));
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) =>

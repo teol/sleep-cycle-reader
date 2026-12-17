@@ -8,7 +8,7 @@ Explicit relative `DATABASE_PATH` and `SLEEP_CSV_PATH` values follow the working
 Generate schema changes with `yarn db:generate`; startup applies committed migrations
 using Drizzle's better-sqlite3 migrator. SQLite uses WAL and is closed with Fastify.
 
-`createApp({ databasePath, csvPath?, staticDir?, logger?, appPort?, updates? })` in `server/app.ts`
+`createApp({ databasePath, csvPath?, staticDir?, logger?, appPort?, updates?, protection? })` in `server/app.ts`
 returns a ready Fastify instance for `inject()`. It does not import anything unless
 `csvPath` is explicitly provided. `databasePath` defaults to the project's `data/sleep.sqlite`;
 `:memory:` is useful for tests. Call `app.close()` to release the database.
@@ -37,6 +37,26 @@ desktop application provides. `POST /api/updates/:action` starts `check`, `downl
 `install` and returns the new state without waiting for the end of the step: read the
 progress and any failure (`error`) with `GET`. It answers 404 for an unknown action and
 409 for one that does not apply to the current phase.
+
+## Password protection
+
+`better-sqlite3` is an npm alias of `better-sqlite3-multiple-ciphers`, the same library with encryption
+support: Drizzle imports it by its original name. `createApp({ protection: true })`, used by the desktop
+application only, lets the interface encrypt the database. `server/vault.ts` owns the file, so read
+`vault.db` for each use instead of keeping it.
+
+- Cipher settings in `server/database.ts` are **not stored in the file**. Changing them makes existing
+  databases unreadable; `tests/fixtures/encrypted.ts` guards them, including against library updates.
+- `GET /api/protection` returns the `ProtectionState` of `src/lib/contracts.ts`. `POST` to `unlock`,
+  `enable` or `disable` takes `{ "password" }`, `change` takes `{ "password", "newPassword" }`, and `lock`
+  and `start-over` take nothing. They answer with the new state, 403 for a wrong password, 409 when the
+  action does not apply.
+- While locked, every API route answers 423 unless it declares `config: { whileLocked: true }`. Only do so
+  for a route that never touches sleep data.
+- Setting, changing or removing a password writes a complete copy, `<database>.new.sqlite`, reads it back,
+  then renames it over the original. A copy left by a crash is removed at the next start.
+
+## Import and queries
 
 CSV imports require the 23 named non-alertness columns; the three `Alertness ...`
 columns are optional and read as null when absent (reordering and extra columns are allowed). Imports
