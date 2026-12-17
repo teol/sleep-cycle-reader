@@ -1,3 +1,4 @@
+import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import {
   app,
@@ -7,12 +8,15 @@ import {
   nativeTheme,
   protocol,
   session,
+  shell,
   type MenuItemConstructorOptions,
 } from 'electron';
+import electronUpdater from 'electron-updater';
 import { createApp } from '../server/app.js';
 import { projectRoot } from '../server/config.js';
 import { APP_ORIGIN, APP_SCHEME, createProtocolHandler, isAppUrl } from './protocol.js';
 import { startupErrorMessage } from './startup-error.js';
+import { createUpdateService, packageKind } from './updates.js';
 
 const PRODUCT_NAME = 'Sleep Cycle Reader';
 const developmentIcon = join(projectRoot, 'resources', 'icon.png');
@@ -87,7 +91,8 @@ function showWindow() {
   mainWindow.focus();
 }
 
-type Command = 'import' | 'search' | 'overview' | 'journal' | 'trends' | 'compare';
+type Command =
+  'import' | 'search' | 'overview' | 'journal' | 'trends' | 'compare' | 'settings' | 'updates';
 
 /** On macOS the menu outlives the window, so the page may still have to load. */
 async function sendCommand(window: BrowserWindow, name: Command) {
@@ -106,10 +111,14 @@ async function sendCommand(window: BrowserWindow, name: Command) {
 }
 
 /** Menu commands reach the sandboxed page as a DOM event, handled in src/routes/+page.svelte. */
-function command(label: string, accelerator: string, name: Command): MenuItemConstructorOptions {
+function command(
+  label: string,
+  accelerator: string | undefined,
+  name: Command,
+): MenuItemConstructorOptions {
   return {
     label,
-    accelerator,
+    ...(accelerator ? { accelerator } : {}),
     click: () => {
       showWindow();
       // The window may close before the page is ready: the command then has nowhere to go.
@@ -119,15 +128,39 @@ function command(label: string, accelerator: string, name: Command): MenuItemCon
 }
 
 function installMenu() {
+  const mac = process.platform === 'darwin';
+  const settings = command('Settings…', 'CmdOrCtrl+,', 'settings');
+  const updates = command('Check for Updates…', undefined, 'updates');
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
-      ...(process.platform === 'darwin' ? [{ role: 'appMenu' as const }] : []),
+      ...(mac
+        ? [
+            {
+              label: PRODUCT_NAME,
+              submenu: [
+                { role: 'about' as const },
+                updates,
+                { type: 'separator' as const },
+                settings,
+                { type: 'separator' as const },
+                { role: 'services' as const },
+                { type: 'separator' as const },
+                { role: 'hide' as const },
+                { role: 'hideOthers' as const },
+                { role: 'unhide' as const },
+                { type: 'separator' as const },
+                { role: 'quit' as const },
+              ],
+            },
+          ]
+        : []),
       {
         label: 'File',
         submenu: [
           command('Import Sleep Data…', 'CmdOrCtrl+O', 'import'),
           { type: 'separator' },
-          { role: process.platform === 'darwin' ? 'close' : 'quit' },
+          ...(mac ? [] : [settings, updates, { type: 'separator' as const }]),
+          { role: mac ? 'close' : 'quit' },
         ],
       },
       { role: 'editMenu' },
@@ -155,11 +188,52 @@ function installMenu() {
   );
 }
 
+function updateService() {
+  // Started from source, there is no installed application to replace.
+  if (!app.isPackaged) return undefined;
+  const marker = join(process.resourcesPath, 'package-type');
+  const kind = packageKind(
+    process.platform,
+    process.env,
+    process.execPath,
+    existsSync(marker) ? readFileSync(marker, 'utf8') : undefined,
+  );
+  if (!kind) return undefined;
+  const { AppImageUpdater, DebUpdater, MacUpdater, NsisUpdater } = electronUpdater;
+  const Updater = {
+    mac: MacUpdater,
+    nsis: NsisUpdater,
+    appimage: AppImageUpdater,
+    deb: DebUpdater,
+  };
+  const updater = new Updater[kind]();
+  return createUpdateService({
+    updater,
+    currentVersion: app.getVersion(),
+    // macOS only replaces an application by one signed with the same Apple certificate, and this
+    // project has none: updates are downloaded from the release page instead.
+    method: kind === 'mac' ? 'browser' : 'application',
+    openExternal: (url) => shell.openExternal(url),
+    beforeInstall: () => app.releaseSingleInstanceLock(),
+    installFailed: (quitting) => {
+      app.requestSingleInstanceLock();
+      if (!quitting) return;
+      // The updater quits in a setImmediate callback that is already queued, so before this one.
+      const stay = (event: Electron.Event) => event.preventDefault();
+      app.on('before-quit', stay);
+      setImmediate(() => app.off('before-quit', stay));
+      // It also believes that its installer is running, and would ignore the next attempt.
+      Reflect.set(updater, 'quitAndInstallCalled', false);
+    },
+  });
+}
+
 async function start() {
   await app.whenReady();
   service = await createApp({
     databasePath: join(app.getPath('userData'), 'sleep.sqlite'),
     staticDir: resolve(projectRoot, 'build'),
+    updates: updateService(),
   });
   protocol.handle(APP_SCHEME, createProtocolHandler(service));
   session.defaultSession.setPermissionRequestHandler((_contents, _permission, callback) =>

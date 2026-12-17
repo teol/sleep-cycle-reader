@@ -29,8 +29,28 @@ first time. Compare the file with `SHA256SUMS` in the release if you want to che
 - **Linux:** prefer the `.deb` on Ubuntu 24.04 and later, whose security restrictions can prevent
   AppImages from starting. Make an AppImage executable with `chmod +x` before opening it.
 
-The desktop application opens no network port and does not update itself: install a newer release
-over the existing one to update. Its database is separate from the web server's and starts empty.
+The desktop application opens no network port. Its database is separate from the web server's and
+starts empty.
+
+### Updates
+
+Open **Settings** (the gear button, or `Ctrl`/`Cmd`+`,`) and choose **Check for updates**. Nothing is
+downloaded or installed until you ask for it, and your sleep data is kept.
+
+| System                    | What happens                                                             |
+| ------------------------- | ------------------------------------------------------------------------ |
+| Windows, Linux (AppImage) | The application downloads the new version, then restarts into it.        |
+| Linux (`.deb`)            | The same, after your system asks for an administrator password.          |
+| macOS                     | The release page opens in your browser: replace the application by hand. |
+
+macOS only lets an application replace itself when it is signed with an Apple developer certificate,
+which this project does not have. **Check when the application opens** is off by default; when it is on
+and a new version exists, the gear button shows a dot. Versions 0.1.5 and earlier have no update
+check: install a newer release over them once.
+
+An AppImage whose file name contains a version, as in the releases, is replaced by a file named after
+the new version, so a shortcut to the old file stops working. Rename it without a version number, for
+example `Sleep-Cycle-Reader.AppImage`, to keep the same name after each update.
 
 ## Run from source
 
@@ -128,8 +148,8 @@ unreleased migrations never touch the installed application's database. Both can
 Choose a night anywhere to open its details beside the view; the left and right arrow keys move to the
 previous or next night, and Escape closes the panel. Date, quality, search and advanced filters apply
 to all views. Import with the button, or by dropping the CSV file in the window. In the desktop
-application, the menu bar also offers import (`Ctrl`/`Cmd`+`O`), search (`F`) and the views (`1` to
-`4`).
+application, the menu bar also offers import (`Ctrl`/`Cmd`+`O`), search (`F`), the views (`1` to `4`),
+settings (`,`) and the update check.
 
 Use the **Color theme** buttons in the top bar to choose Light or Dark. Until you do, the theme follows
 your operating system, including changes while the application is open. An explicit preference is saved in browser
@@ -208,8 +228,10 @@ uninstalling does not remove:
 | Windows | `%APPDATA%\Sleep Cycle Reader\`                     |
 | Linux   | `~/.config/Sleep Cycle Reader/`                     |
 
-Application data stays on your machine: there is no telemetry, analytics, remote font loading, or cloud sync. Installing dependencies and checking for updates still require
-network access; they are separate from using the dashboard.
+Application data stays on your machine: there is no telemetry, analytics, remote font
+loading, or cloud sync. The desktop application contacts GitHub only to check for and download
+updates, when you ask it to or if you turned on the check at startup. GitHub then sees your IP address,
+as for any download, but no sleep data and no identifier of your installation.
 
 - **Do not expose either server to your LAN or the Internet.** This is a single-user, loopback-only
   tool, not an authenticated multi-user service. Keep the bind address at `127.0.0.1`; do not add a
@@ -284,7 +306,8 @@ installers, and runs the desktop smoke test on it.
 Every push to `main` runs the same checks, then packages and tests the application on macOS, Windows,
 and Linux. If all three succeed, the installers are published as a GitHub release. The version takes its
 major and minor numbers from `package.json` and its patch number from the workflow run. Pull requests
-never publish.
+never publish. The `latest*.yml` files of a release describe its installers to the applications looking
+for updates, with their checksums: do not remove them.
 
 Dependabot checks weekly and groups the frontend/testing toolchain to keep tightly coupled Svelte, Vite, and Vitest packages together.
 Security updates have a separate group.

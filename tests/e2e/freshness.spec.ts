@@ -88,8 +88,15 @@ test('choices that could not be counted again are withdrawn, except selected one
     route.fulfill({ status: 500, json: { error: 'Synthetic failure.' } }),
   );
   await filters.getByRole('button', { name: 'Close filters' }).click();
+  // The date starts a count of its own. It has to fail too: once the route is restored, it would
+  // otherwise succeed and remove the button before the click.
+  const lastCount = page.waitForResponse(
+    (response) =>
+      response.url().includes('/api/options') && response.url().includes('from=2024-01-03'),
+  );
   await page.getByLabel('From wake date').fill('2024-01-03');
   await page.getByRole('button', { name: 'Filters' }).click();
+  expect((await lastCount).status()).toBe(500);
   await expect(filters.getByRole('alert')).toContainText('could not be counted');
   await expect(filters.getByRole('alert')).toBeInViewport();
   await expect(cities).toHaveCount(1);

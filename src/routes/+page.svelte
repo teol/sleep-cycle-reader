@@ -14,9 +14,11 @@
   import WeekdayChart from '#lib/components/WeekdayChart.svelte';
   import ComparisonPanel from '#lib/components/ComparisonPanel.svelte';
   import FilterEditor from '#lib/components/FilterEditor.svelte';
+  import SettingsDialog from '#lib/components/SettingsDialog.svelte';
   import NightPanel from '#lib/components/NightPanel.svelte';
   import Welcome from '#lib/components/Welcome.svelte';
   import type { SleepFilters } from '#lib/filters';
+  import { initializeUpdates, runUpdate, updateState } from '#lib/updates';
 
   let data = $state<DashboardResponse | null>(null);
   let loading = $state(true);
@@ -43,6 +45,7 @@
   });
   /** The side panel shows one thing at a time: the filters, or the night `detailId`. */
   let filtersOpen = $state(false);
+  let settingsOpen = $state(false);
   let searchInput = $state<HTMLInputElement>();
   let windowWidth = $state(1280);
   let dragging = $state(false);
@@ -281,6 +284,8 @@
   }
 
   function keydown(event: KeyboardEvent) {
+    // The settings are modal and handle Escape themselves.
+    if (settingsOpen) return;
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
     if (event.key === 'Escape' && panelOpen) {
       event.preventDefault();
@@ -332,15 +337,23 @@
     // Sent by the desktop application menu (electron/main.ts).
     const command = (event: Event) => {
       const name: unknown = (event as CustomEvent).detail;
+      settingsOpen = name === 'settings' || name === 'updates';
+      if (name === 'updates') void runUpdate('check');
+      if (settingsOpen) return;
       if (name === 'import') chooseFile();
-      else if (name === 'search') searchInput?.focus();
+      // Nothing behind the settings can take the focus until they have closed.
+      else if (name === 'search') void tick().then(() => searchInput?.focus());
       else {
         const target = views.find((item) => item.id === name);
         if (target) showView(target.id);
       }
     };
     window.addEventListener('app-command', command);
-    return () => window.removeEventListener('app-command', command);
+    const stopUpdates = initializeUpdates();
+    return () => {
+      stopUpdates();
+      window.removeEventListener('app-command', command);
+    };
   });
 </script>
 
@@ -381,7 +394,11 @@
     ready={Boolean(data && !emptyDatabase)}
     {importing}
     onimport={chooseFile}
+    updateAvailable={$updateState?.supported === true &&
+      ($updateState.phase === 'available' || $updateState.phase === 'ready')}
+    onsettings={() => (settingsOpen = true)}
   />
+  <SettingsDialog bind:open={settingsOpen} />
 
   {#if !data}
     <main class="loading-state">

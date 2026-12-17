@@ -69,8 +69,10 @@ jobs:
           path: |
             release/*.dmg
             release/*.exe
+            release/*.exe.blockmap
             release/*.AppImage
             release/*.deb
+            release/latest*.yml
           if-no-files-found: error
           retention-days: 7
 
@@ -94,6 +96,8 @@ jobs:
       - name: Publish GitHub release
         working-directory: installers
         run: |
+          # Installed applications read these files to find updates.
+          ls latest.yml latest-mac.yml latest-linux.yml
           # Every installer carries the version computed by the package job.
           dmg="$(ls sleep-cycle-reader-*-mac-arm64.dmg)"
           version="${dmg#sleep-cycle-reader-}"

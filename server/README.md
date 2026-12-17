@@ -8,7 +8,7 @@ Explicit relative `DATABASE_PATH` and `SLEEP_CSV_PATH` values follow the working
 Generate schema changes with `yarn db:generate`; startup applies committed migrations
 using Drizzle's better-sqlite3 migrator. SQLite uses WAL and is closed with Fastify.
 
-`createApp({ databasePath, csvPath?, staticDir?, logger?, appPort? })` in `server/app.ts`
+`createApp({ databasePath, csvPath?, staticDir?, logger?, appPort?, updates? })` in `server/app.ts`
 returns a ready Fastify instance for `inject()`. It does not import anything unless
 `csvPath` is explicitly provided. `databasePath` defaults to the project's `data/sleep.sqlite`;
 `:memory:` is useful for tests. Call `app.close()` to release the database.
@@ -26,10 +26,17 @@ Whitespace-only paths are invalid. It serves
 the listener always binds IPv4 `127.0.0.1`. SIGINT and SIGTERM close the application.
 
 Requests require a loopback Host. Browser Origins must use a loopback host and port
-3210 (or configured `PORT`/`appPort`) or 5173; no CORS is enabled. Uploads additionally
-require `X-Requested-With: sleep-cycle-reader`, and exactly one multipart file, at
-most 16 MiB. CSV records are limited to 64 KiB. No request, CSV content, or file-path
+3210 (or configured `PORT`/`appPort`) or 5173; no CORS is enabled. Every API `POST`
+additionally requires `X-Requested-With: sleep-cycle-reader`. Uploads take exactly one
+multipart file, at most 16 MiB. CSV records are limited to 64 KiB. No request, CSV content, or file-path
 logging is enabled by default. API responses use `Cache-Control: no-store`.
+
+`GET /api/updates` returns the `UpdateState` from `src/lib/contracts.ts`:
+`{ "supported": false }` unless `createApp` received an `updates` service, which only the
+desktop application provides. `POST /api/updates/:action` starts `check`, `download` or
+`install` and returns the new state without waiting for the end of the step: read the
+progress and any failure (`error`) with `GET`. It answers 404 for an unknown action and
+409 for one that does not apply to the current phase.
 
 CSV imports require the 23 named non-alertness columns; the three `Alertness ...`
 columns are optional and read as null when absent (reordering and extra columns are allowed). Imports

@@ -123,3 +123,21 @@ export interface ImportResult {
 export interface ApiError {
   error: string;
 }
+
+export const updateActions = ['check', 'download', 'install'] as const;
+export type UpdateAction = (typeof updateActions)[number];
+export type UpdateState =
+  | { supported: false }
+  | {
+      supported: true;
+      currentVersion: string;
+      /** Where the update is installed from: the application itself, or a page in the browser. */
+      method: 'application' | 'browser';
+      phase: 'idle' | 'checking' | 'current' | 'available' | 'downloading' | 'ready' | 'installing';
+      /** Set from the `available` phase on. */
+      latestVersion: string | null;
+      /** Downloaded percentage, from 0 to 100. */
+      progress: number;
+      /** Why the last action failed; the phase is then the one it started from. */
+      error: string | null;
+    };

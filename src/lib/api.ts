@@ -1,4 +1,10 @@
-import type { DashboardResponse, ImportResult, SleepNight } from './contracts';
+import type {
+  DashboardResponse,
+  ImportResult,
+  SleepNight,
+  UpdateAction,
+  UpdateState,
+} from './contracts';
 import type { ComparisonResponse, FilterOptions } from './filters';
 import { MAX_CSV_BYTES } from './limits';
 
@@ -33,6 +39,19 @@ export async function options(params: string, signal: AbortSignal): Promise<Filt
 export async function night(id: string, signal: AbortSignal): Promise<SleepNight> {
   return responseBody<SleepNight>(
     await fetch(`${API_BASE}/nights/${encodeURIComponent(id)}`, { signal }),
+  );
+}
+
+export async function updates(): Promise<UpdateState> {
+  return responseBody<UpdateState>(await fetch(`${API_BASE}/updates`));
+}
+
+export async function update(action: UpdateAction): Promise<UpdateState> {
+  return responseBody<UpdateState>(
+    await fetch(`${API_BASE}/updates/${action}`, {
+      method: 'POST',
+      headers: { 'X-Requested-With': 'sleep-cycle-reader' },
+    }),
   );
 }
 

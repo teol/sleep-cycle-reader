@@ -17,6 +17,7 @@
     LoaderCircle,
     MoonStar,
     Search,
+    Settings,
     X,
   } from 'lucide-svelte';
   import ThemeToggle from './ThemeToggle.svelte';
@@ -29,6 +30,8 @@
     ready,
     importing,
     onimport,
+    updateAvailable,
+    onsettings,
   }: {
     view: View;
     onview: (view: View) => void;
@@ -38,6 +41,8 @@
     ready: boolean;
     importing: boolean;
     onimport: () => void;
+    updateAvailable: boolean;
+    onsettings: () => void;
   } = $props();
 
   const icons = {
@@ -84,6 +89,13 @@
   {/if}
   <div class="end">
     <ThemeToggle />
+    <button
+      class="icon-button settings"
+      class:badge={updateAvailable}
+      aria-label={updateAvailable ? 'Settings, update available' : 'Settings'}
+      title={updateAvailable ? 'Settings: update available' : 'Settings'}
+      onclick={onsettings}><Settings size={16} aria-hidden="true" /></button
+    >
     {#if ready}
       <button class="btn-fill" aria-label="Import" onclick={onimport} disabled={importing}>
         {#if importing}<LoaderCircle size={15} class="spin" />{:else}<FileUp size={15} />{/if}
@@ -171,6 +183,20 @@
     align-items: center;
     gap: 10px;
   }
+  .settings {
+    position: relative;
+  }
+  .badge::after {
+    content: '';
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 8px;
+    height: 8px;
+    border: 1.5px solid var(--paper);
+    border-radius: 50%;
+    background: var(--danger);
+  }
   .end:only-child {
     margin-left: auto;
   }
@@ -178,10 +204,20 @@
     .import-label {
       display: none;
     }
+    .end {
+      gap: 2px;
+    }
+    .settings {
+      width: 30px;
+    }
+    .end :global(.theme label) {
+      width: 24px;
+    }
   }
   /* Just before that, caption buttons would leave no room to type in the search field. */
-  @media (min-width: 761px) and (max-width: 860px) {
-    nav a > :global(svg) {
+  @media (min-width: 761px) and (max-width: 900px) {
+    nav a > :global(svg),
+    .import-label {
       display: none;
     }
   }
