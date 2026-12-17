@@ -129,8 +129,9 @@ describe('desktop updates', () => {
     beforeEach(() => void vi.useFakeTimers({ toFake: ['setTimeout'] }));
     afterEach(() => void vi.useRealTimers());
 
-    async function ready() {
+    async function ready(files: string[] = []) {
       const context = setup();
+      context.updater.downloadUpdate.mockResolvedValue(files);
       context.service.start('check');
       await vi.advanceTimersByTimeAsync(0);
       context.service.start('download');
@@ -151,12 +152,46 @@ describe('desktop updates', () => {
       expect(service.state()).toMatchObject({ phase: 'installing' });
     });
 
+    it('stays open when the installer cannot start once the application is quitting', async () => {
+      const { updater, service, installFailed } = await ready();
+      // Like the Windows updater, which starts the installer without waiting for it.
+      updater.quitAndInstall.mockImplementation(() =>
+        process.nextTick(() => updater.emit('error')),
+      );
+      for (const attempt of [1, 2]) {
+        service.start('install');
+        await vi.advanceTimersByTimeAsync(600);
+        expect(installFailed).toHaveBeenCalledTimes(attempt);
+        expect(installFailed).toHaveBeenLastCalledWith(true);
+        expect(service.state()).toMatchObject({
+          phase: 'ready',
+          error: expect.stringContaining('was not installed'),
+        });
+      }
+      updater.emit('error');
+      expect(installFailed).toHaveBeenCalledTimes(2);
+    });
+
+    it('downloads again an installer that has disappeared', async () => {
+      const { updater, service, beforeInstall } = await ready(['/nowhere/installer.exe']);
+      service.start('install');
+      vi.runAllTimers();
+      expect(beforeInstall).not.toHaveBeenCalled();
+      expect(updater.quitAndInstall).not.toHaveBeenCalled();
+      expect(service.state()).toMatchObject({
+        phase: 'available',
+        error: expect.stringContaining('no longer'),
+      });
+      expect(service.start('download')).toBe(true);
+    });
+
     it('keeps running when the installation is refused', async () => {
       const { updater, service, installFailed } = await ready();
       updater.quitAndInstall.mockImplementationOnce(() => void updater.emit('error'));
       service.start('install');
       vi.runAllTimers();
       expect(installFailed).toHaveBeenCalledTimes(1);
+      expect(installFailed).toHaveBeenCalledWith(false);
       expect(service.state()).toMatchObject({
         phase: 'ready',
         error: expect.stringContaining('was not installed'),

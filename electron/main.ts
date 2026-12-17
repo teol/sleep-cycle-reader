@@ -206,16 +206,24 @@ function updateService() {
     appimage: AppImageUpdater,
     deb: DebUpdater,
   };
+  const updater = new Updater[kind]();
   return createUpdateService({
-    updater: new Updater[kind](),
+    updater,
     currentVersion: app.getVersion(),
     // macOS only replaces an application by one signed with the same Apple certificate, and this
     // project has none: updates are downloaded from the release page instead.
     method: kind === 'mac' ? 'browser' : 'application',
     openExternal: (url) => shell.openExternal(url),
     beforeInstall: () => app.releaseSingleInstanceLock(),
-    installFailed: () => {
+    installFailed: (quitting) => {
       app.requestSingleInstanceLock();
+      if (!quitting) return;
+      // The updater quits in a setImmediate callback that is already queued, so before this one.
+      const stay = (event: Electron.Event) => event.preventDefault();
+      app.on('before-quit', stay);
+      setImmediate(() => app.off('before-quit', stay));
+      // It also believes that its installer is running, and would ignore the next attempt.
+      Reflect.set(updater, 'quitAndInstallCalled', false);
     },
   });
 }

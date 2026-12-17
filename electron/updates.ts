@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import type { UpdateAction, UpdateState } from '../src/lib/contracts.js';
 import type { UpdateService } from '../server/updates.js';
 
@@ -15,7 +16,8 @@ export interface Updater {
     isUpdateAvailable: boolean;
     updateInfo: { version: string };
   } | null>;
-  downloadUpdate(): Promise<unknown>;
+  /** Resolves with the paths of the downloaded files. */
+  downloadUpdate(): Promise<string[]>;
   quitAndInstall(isSilent?: boolean, isForceRunAfter?: boolean): void;
 }
 
@@ -48,8 +50,11 @@ export interface UpdateServiceOptions {
   openExternal(url: string): Promise<void>;
   /** The next version may start before this one has quit. */
   beforeInstall(): void;
-  /** The application keeps running, for example because the administrator password was refused. */
-  installFailed(): void;
+  /**
+   * The application must keep running, for example because the administrator password was refused.
+   * When `quitting` is true, the updater is about to quit it all the same.
+   */
+  installFailed(quitting: boolean): void;
 }
 
 export function createUpdateService(options: UpdateServiceOptions): UpdateService {
@@ -73,10 +78,9 @@ export function createUpdateService(options: UpdateServiceOptions): UpdateServic
   // this project does not use. Send the same one for everybody.
   updater.requestHeaders = { 'x-user-staging-id': '00000000-0000-0000-0000-000000000000' };
 
-  let installError = false;
-  updater.on('error', () => {
-    installError = true;
-  });
+  let installers: string[] = [];
+  let installError: (() => void) | undefined;
+  updater.on('error', () => installError?.());
   updater.on('download-progress', ({ percent }) => {
     state.progress = Math.min(100, Math.max(0, Math.round(percent)));
   });
@@ -109,7 +113,7 @@ export function createUpdateService(options: UpdateServiceOptions): UpdateServic
     state.phase = 'downloading';
     state.progress = 0;
     try {
-      await updater.downloadUpdate();
+      installers = await updater.downloadUpdate();
       state.phase = 'ready';
     } catch {
       state.phase = 'available';
@@ -121,19 +125,30 @@ export function createUpdateService(options: UpdateServiceOptions): UpdateServic
     state.phase = 'installing';
     // Installing a deb blocks this process: let the interface show the new phase first.
     setTimeout(() => {
-      installError = false;
+      // Security software may have removed it. The updater would not report that on Windows, and
+      // would delete the running AppImage before noticing.
+      if (!installers.every((path) => existsSync(path))) {
+        state.phase = 'available';
+        state.error = 'The downloaded update is no longer on this computer. Download it again.';
+        return;
+      }
+      // Linux failures are reported before quitAndInstall returns. A Windows installer that cannot
+      // start is reported just after, when the updater has already planned to quit.
+      let quitting = false;
+      installError = () => {
+        installError = undefined;
+        options.installFailed(quitting);
+        state.phase = 'ready';
+        state.error = 'The update was not installed. Try again, or install it from GitHub.';
+      };
       options.beforeInstall();
       try {
         // Not silent: Windows shows the progress, and asks for administrator rights if needed.
         updater.quitAndInstall(false, true);
+        quitting = true;
       } catch {
-        installError = true;
+        installError?.();
       }
-      // The updater reports these failures before returning; otherwise the application is quitting.
-      if (!installError) return;
-      options.installFailed();
-      state.phase = 'ready';
-      state.error = 'The update was not installed. Try again, or install it from GitHub.';
     }, 600);
   }
 
