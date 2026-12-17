@@ -48,6 +48,10 @@ which this project does not have. **Check when the application opens** is off by
 and a new version exists, the gear button shows a dot. Versions 0.1.5 and earlier have no update
 check: install a newer release over them once.
 
+An AppImage whose file name contains a version, as in the releases, is replaced by a file named after
+the new version, so a shortcut to the old file stops working. Rename it without a version number, for
+example `Sleep-Cycle-Reader.AppImage`, to keep the same name after each update.
+
 ## Run from source
 
 ### Requirements
