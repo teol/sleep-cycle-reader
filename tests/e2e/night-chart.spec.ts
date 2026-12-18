@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import type { DashboardResponse, SleepNight, TrendPoint } from '../../src/lib/contracts.js';
 import { browserCsv } from '../fixtures/browser.js';
 
@@ -75,6 +75,44 @@ test('the chart keeps its position after reading a night with the keyboard', asy
   await expect(page.getByRole('heading', { name: 'Thursday, January 4, 2024' })).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(sky).toHaveAttribute('aria-valuenow', '4');
+});
+
+test('moving to a listed night discards a pending request and keeps the original opener', async ({
+  page,
+  isMobile,
+}) => {
+  await page.goto('/');
+  await importSamples(page);
+  const pending: Route[] = [];
+  await page.route('**/api/nights/*', (route) => {
+    pending.push(route);
+  });
+  const sky = slider(page);
+  await sky.focus();
+  await page.keyboard.press('Home');
+  await page.keyboard.press('PageUp');
+  await page.keyboard.press('PageUp');
+  await page.keyboard.press('Enter');
+  const panel = page.getByRole('dialog');
+  await expect(panel.getByRole('heading', { name: 'Monday, January 15, 2024' })).toBeFocused();
+  await expect.poll(() => pending.length).toBe(1);
+  // January 16 is the oldest night on the current journal page.
+  await page.keyboard.press('ArrowRight');
+  await expect(panel.getByText('Opening this night…')).toHaveCount(0);
+  await pending[0]!.fulfill({ status: 500, json: { error: 'Late failure' } });
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText('Tuesday, January 16, 2024');
+  await expect(panel.getByRole('alert')).toHaveCount(0);
+  expect(pending).toHaveLength(1);
+  if (!isMobile) {
+    await page.keyboard.press('ArrowLeft');
+    await expect.poll(() => pending.length).toBe(2);
+    await page.getByRole('button', { name: 'Filters', exact: true }).click();
+    await pending[1]!.fulfill({ status: 500, json: { error: 'Late failure' } });
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Close filters' })).toBeVisible();
+  }
+  await page.keyboard.press('Escape');
+  await expect(sky).toBeFocused();
 });
 
 test('a night that fails to load is announced under its own date', async ({ page }) => {
