@@ -16,6 +16,11 @@ files:
   # Those lists need a positive pattern too: with exclusions only, electron-builder adds every file.
   - '!node_modules/better-sqlite3/{build,deps,src,binding.gyp}'
 
+# The MIT license travels with every copy of the application, beside app.asar.
+extraResources:
+  - from: LICENSE
+    to: LICENSE.txt
+
 # Node-API binaries work in Electron without being recompiled.
 npmRebuild: false
 
