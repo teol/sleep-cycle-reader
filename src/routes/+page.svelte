@@ -484,7 +484,7 @@
     <CsvImport
       bind:this={importer}
       bind:importing
-      {locked}
+      allowed={data !== null && !locked}
       onimported={() => {
         page = 1;
         refresh += 1;

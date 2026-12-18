@@ -5,20 +5,21 @@
   import AppMessage from './AppMessage.svelte';
 
   let {
-    locked,
+    allowed,
     importing = $bindable(false),
     onimported,
   }: {
-    locked: boolean;
+    allowed: boolean;
     importing: boolean;
     onimported: () => void;
   } = $props();
 
+  const canImport = $derived(allowed && !importing);
   let dragging = $state(false);
   let importError = $state('');
   let notice = $state('');
   let noticeHeld = $state(false);
-  let fileInput: HTMLInputElement;
+  let fileInput = $state<HTMLInputElement>();
   let importController: AbortController | undefined;
 
   onDestroy(() => importController?.abort());
@@ -31,7 +32,7 @@
   });
 
   export function chooseFile() {
-    if (!locked && !importing) fileInput.click();
+    if (canImport) fileInput?.click();
   }
   function fileChosen(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
@@ -40,7 +41,7 @@
     if (file) void importFile(file);
   }
   async function importFile(file: File) {
-    if (locked || importing) return;
+    if (!canImport) return;
     importing = true;
     importError = '';
     notice = '';
@@ -69,7 +70,7 @@
   function dragover(event: DragEvent) {
     if (!hasFile(event)) return;
     event.preventDefault();
-    dragging = !locked;
+    dragging = canImport;
   }
   function drop(event: DragEvent) {
     if (!hasFile(event)) return;
@@ -88,17 +89,19 @@
   ondrop={drop}
 />
 
-<input
-  bind:this={fileInput}
-  hidden
-  type="file"
-  accept=".csv,text/csv"
-  aria-label="Choose a Sleep Cycle CSV export"
-  onchange={fileChosen}
-  disabled={locked || importing}
-/>
+{#if allowed}
+  <input
+    bind:this={fileInput}
+    hidden
+    type="file"
+    accept=".csv,text/csv"
+    aria-label="Choose a Sleep Cycle CSV export"
+    onchange={fileChosen}
+    disabled={importing}
+  />
+{/if}
 
-{#if importError}
+{#if allowed && importError}
   <AppMessage role="alert">
     <p>{importError}</p>
     <button class="text-button" onclick={chooseFile} disabled={importing}
@@ -109,7 +112,7 @@
     >
   </AppMessage>
 {/if}
-{#if notice}
+{#if allowed && notice}
   <AppMessage role="status" onhold={(value) => (noticeHeld = value)}>
     <p>{notice}</p>
     <button
@@ -119,7 +122,7 @@
     >
   </AppMessage>
 {/if}
-{#if dragging}
+{#if canImport && dragging}
   <div class="drop" aria-hidden="true">
     <p class="display"><FileUp size={30} strokeWidth={1.5} />Drop to import your nights</p>
   </div>
