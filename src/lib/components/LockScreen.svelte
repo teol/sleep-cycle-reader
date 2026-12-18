@@ -72,9 +72,9 @@
       empty application, then import your Sleep Cycle export.
     </p>
     <p>The encrypted nights are kept in a separate file, in case you remember the password.</p>
-    <button class="btn-plain" disabled={working !== null} onclick={() => run('start-over')}
-      >Start again without these nights</button
-    >
+    <button class="btn-plain" disabled={working !== null} onclick={() => run('start-over')}>
+      Start again without these nights
+    </button>
   </details>
 </main>
 

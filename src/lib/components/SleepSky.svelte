@@ -178,8 +178,10 @@
       <text
         x={Math.min(x(tick.time), right - 14)}
         y={bottom + 22}
-        text-anchor={nights.length === 1 ? 'middle' : 'start'}>{tick.label}</text
+        text-anchor={nights.length === 1 ? 'middle' : 'start'}
       >
+        {tick.label}
+      </text>
     {/each}
 
     <g

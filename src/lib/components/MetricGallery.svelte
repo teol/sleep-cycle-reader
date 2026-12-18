@@ -128,8 +128,10 @@
           <button
             aria-pressed={grouping === item.id}
             title={item.name}
-            onclick={() => regroup(item.id)}>{item.label}</button
+            onclick={() => regroup(item.id)}
           >
+            {item.label}
+          </button>
         {/each}
       </div>
       <div class="pager">
@@ -139,8 +141,10 @@
             aria-label="Earlier nights"
             title="Earlier nights"
             disabled={!range.previous}
-            onclick={() => show(grouping, range.previous)}><ChevronLeft size={16} /></button
+            onclick={() => show(grouping, range.previous)}
           >
+            <ChevronLeft size={16} />
+          </button>
         {/if}
         <p role="status">{shown}</p>
         {#if grouping !== 'all'}
@@ -149,8 +153,10 @@
             aria-label="Later nights"
             title="Later nights"
             disabled={!range.next}
-            onclick={() => show(grouping, range.next)}><ChevronRight size={16} /></button
+            onclick={() => show(grouping, range.next)}
           >
+            <ChevronRight size={16} />
+          </button>
         {/if}
       </div>
       <p class="hint">

@@ -104,12 +104,16 @@
 {#if allowed && importError}
   <AppMessage role="alert">
     <p>{importError}</p>
-    <button class="text-button" onclick={chooseFile} disabled={importing}
-      >Choose another file</button
+    <button class="text-button" onclick={chooseFile} disabled={importing}>
+      Choose another file
+    </button>
+    <button
+      class="icon-button"
+      aria-label="Dismiss import error"
+      onclick={() => (importError = '')}
     >
-    <button class="icon-button" aria-label="Dismiss import error" onclick={() => (importError = '')}
-      ><X size={15} /></button
-    >
+      <X size={15} />
+    </button>
   </AppMessage>
 {/if}
 {#if allowed && notice}
@@ -118,8 +122,10 @@
     <button
       class="icon-button"
       aria-label="Dismiss import confirmation"
-      onclick={() => (notice = '')}><X size={15} /></button
+      onclick={() => (notice = '')}
     >
+      <X size={15} />
+    </button>
   </AppMessage>
 {/if}
 {#if canImport && dragging}

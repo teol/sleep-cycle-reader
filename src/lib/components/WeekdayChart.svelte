@@ -27,15 +27,15 @@
       >
         <span class="day">{names[point.day]}</span>
         <strong>{point.averageAsleep == null ? 'No nights' : duration(point.averageAsleep)}</strong>
-        <span class="bar"
-          ><i style:width={`${((point.averageAsleep ?? 0) / longest) * 100}%`}></i></span
-        >
-        <span class="more"
-          >{#if point.count}{numberLabel(point.averageQuality, '%')} quality over {point.count.toLocaleString(
+        <span class="bar">
+          <i style:width={`${((point.averageAsleep ?? 0) / longest) * 100}%`}></i>
+        </span>
+        <span class="more">
+          {#if point.count}{numberLabel(point.averageQuality, '%')} quality over {point.count.toLocaleString(
               'en-US',
             )}
-            {point.count === 1 ? 'night' : 'nights'}{/if}</span
-        >
+            {point.count === 1 ? 'night' : 'nights'}{/if}
+        </span>
       </li>
     {/each}
   </ul>

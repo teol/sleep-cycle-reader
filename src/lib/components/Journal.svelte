@@ -47,42 +47,46 @@
   <header>
     <h1 id="journal-title" class="view-title">Sleep journal</h1>
     <div class="pager">
-      <label
-        >Rows
+      <label>
+        Rows
         <select
           class="control"
           aria-label="Nights per page"
           bind:value={pageSize}
           onchange={() => (page = 1)}
         >
-          <option value={20}>20</option><option value={50}>50</option><option value={100}
-            >100</option
-          >
-        </select></label
-      >
+          <option value={20}>20</option><option value={50}>50</option><option value={100}>
+            100
+          </option>
+        </select>
+      </label>
       <button
         class="icon-button"
         aria-label="Previous page"
         disabled={loading || page <= 1}
-        onclick={() => (page -= 1)}><ChevronLeft size={16} /></button
+        onclick={() => (page -= 1)}
       >
+        <ChevronLeft size={16} />
+      </button>
       <span class="page-number">{data.pagination.page} / {pages}</span>
       <button
         class="icon-button"
         aria-label="Next page"
         disabled={loading || page >= data.pagination.pages}
-        onclick={() => (page += 1)}><ChevronRight size={16} /></button
+        onclick={() => (page += 1)}
       >
+        <ChevronRight size={16} />
+      </button>
     </div>
   </header>
 
   <!-- svelte-ignore a11y_no_noninteractive_tabindex (The scrollable table must be focusable for keyboard scrolling.) -->
   <div class="scroll" tabindex="0" role="region" aria-label="Sleep journal table">
     <table class="sleep-table">
-      <caption class="sr-only"
-        >Nights matching your filters. Sort with the column headings. Choose a date to see all its
-        details.</caption
-      >
+      <caption class="sr-only">
+        Nights matching your filters. Sort with the column headings. Choose a date to see all its
+        details.
+      </caption>
       <thead>
         <tr>
           {#each columns as column (column.key)}
@@ -95,20 +99,20 @@
                   : 'descending'
                 : 'none'}
             >
-              <button onclick={() => onsort(column.key)}
-                >{column.label}{#if sort === column.key}{#if order === 'desc'}<ArrowDown
+              <button onclick={() => onsort(column.key)}>
+                {column.label}{#if sort === column.key}{#if order === 'desc'}<ArrowDown
                       size={13}
-                    />{:else}<ArrowUp size={13} />{/if}{/if}</button
-              >
+                    />{:else}<ArrowUp size={13} />{/if}{/if}
+              </button>
             </th>
             {#if column.key === 'date'}
-              <th scope="col" class="span"
-                ><span class="scale"
-                  ><span>{clockLabel(hours.start, false)}</span><span
-                    >{clockLabel(hours.end, false)}</span
-                  ></span
-                ></th
-              >
+              <th scope="col" class="span">
+                <span class="scale">
+                  <span>{clockLabel(hours.start, false)}</span><span>
+                    {clockLabel(hours.end, false)}
+                  </span>
+                </span>
+              </th>
             {/if}
           {/each}
           <th scope="col" class="notes">Notes and city</th>
@@ -120,44 +124,48 @@
           <!-- The date button is the keyboard path; the row only widens its target. -->
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
           <tr class:open={openId === night.id} onclick={() => onopen(night.id)}>
-            <td class="date"
-              ><button
+            <td class="date">
+              <button
                 aria-label={`View night of ${dateLabel(night.date, true)}`}
                 onclick={(event) => {
                   event.stopPropagation();
                   onopen(night.id);
-                }}>{dayLabel(night.date)}</button
-              ></td
-            >
-            <td class="span"
-              ><div class="track" title={`${clock(night.bedtime)} to ${clock(night.wakeTime)}`}>
+                }}
+              >
+                {dayLabel(night.date)}
+              </button>
+            </td>
+            <td class="span">
+              <div class="track" title={`${clock(night.bedtime)} to ${clock(night.wakeTime)}`}>
                 <span class="sr-only">{clock(night.bedtime)} to {clock(night.wakeTime)}</span>
                 {#if span}<i
                     class={qualityBand(night.quality)}
                     style:left={`${Math.min(98, at(span.start))}%`}
                     style:right={`${Math.min(98, 100 - at(span.end))}%`}
                   ></i>{/if}
-              </div></td
-            >
+              </div>
+            </td>
             <td class="quality">{night.quality}%</td>
-            <td class="asleep"
-              >{duration(night.asleep)}{#if night.asleep >= 28800}<span
+            <td class="asleep">
+              {duration(night.asleep)}{#if night.asleep >= 28800}<span
                   class="goal"
                   title="8 hours or more"
-                  ><Check size={13} /><span class="sr-only">8-hour target reached</span></span
-                >{/if}</td
-            >
+                >
+                  <Check size={13} /><span class="sr-only">8-hour target reached</span>
+                </span>{/if}
+            </td>
             <td class="inBed">{duration(night.inBed)}</td>
-            <td class="regularity"
-              >{#if night.regularity == null}<span class="none">Not recorded</span
-                >{:else}{night.regularity}%{/if}</td
-            >
+            <td class="regularity">
+              {#if night.regularity == null}<span class="none">
+                  Not recorded
+                </span>{:else}{night.regularity}%{/if}
+            </td>
             <td class="snoring">{duration(night.snoring)}</td>
-            <td class="notes"
-              ><span title={night.notes || undefined}
-                >{[notesLabel(night.notes), night.city].filter(Boolean).join(', ')}</span
-              ></td
-            >
+            <td class="notes">
+              <span title={night.notes || undefined}>
+                {[notesLabel(night.notes), night.city].filter(Boolean).join(', ')}
+              </span>
+            </td>
           </tr>
         {/each}
       </tbody>

@@ -101,21 +101,27 @@
       aria-label="Previous night"
       title="Previous night (←)"
       disabled={!onprevious}
-      onclick={onprevious}><ArrowLeft size={16} /></button
+      onclick={onprevious}
     >
+      <ArrowLeft size={16} />
+    </button>
     <button
       class="icon-button"
       aria-label="Next night"
       title="Next night (→)"
       disabled={!onnext}
-      onclick={onnext}><ArrowRight size={16} /></button
+      onclick={onnext}
     >
+      <ArrowRight size={16} />
+    </button>
     <button
       class="icon-button"
       aria-label="Close night details"
       title="Close (Esc)"
-      onclick={onclose}><X size={17} /></button
+      onclick={onclose}
     >
+      <X size={17} />
+    </button>
   </header>
 
   {#if error}
@@ -178,8 +184,10 @@
                     class="btn-plain"
                     type="button"
                     aria-label={`Effect of ${tag.label}`}
-                    onclick={() => onnote(tag)}>{tag.label}</button
+                    onclick={() => onnote(tag)}
                   >
+                    {tag.label}
+                  </button>
                 </li>
               {/each}
             </ul>
