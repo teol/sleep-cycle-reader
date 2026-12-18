@@ -73,9 +73,6 @@ export function openDatabase(path: string, password?: string) {
   try {
     sqlite.pragma('journal_mode = WAL');
     sqlite.pragma('busy_timeout = 5000');
-    sqlite.function('unicode_lower', { deterministic: true }, (value: unknown) =>
-      typeof value === 'string' ? value.toLowerCase() : null,
-    );
     const db = drizzle(sqlite, { schema });
     migrate(db, { migrationsFolder: resolve(projectRoot, 'drizzle') });
     return { db, sqlite };

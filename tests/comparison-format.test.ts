@@ -80,8 +80,15 @@ describe('comparison request parameters', () => {
     const scope = 'from=2024-01-01&minQuality=40&search=late&conditions=%7B%7D';
     const expected = comparisonParams(scope, settings);
     for (const journal of ['sort=asleep&order=asc&page=1&pageSize=10', 'page=4&pageSize=50']) {
-      const serialized = comparisonParams(`${scope}&${journal}`, settings);
+      const query = `${scope}&${journal}`;
+      const serialized = comparisonParams(query, settings);
       expect(serialized).toBe(expected);
+      expect(noteEffectsParams(query, 5)).toBe(noteEffectsParams(scope, 5));
+      for (const standalone of [true, false]) {
+        expect(optionsParams(query, settings.a, standalone)).toBe(
+          optionsParams(scope, settings.a, standalone),
+        );
+      }
       const params = new URLSearchParams(serialized);
       for (const key of ['sort', 'order', 'page', 'pageSize']) expect(params.has(key)).toBe(false);
     }
