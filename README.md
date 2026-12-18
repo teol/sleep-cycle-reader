@@ -41,8 +41,14 @@ now**, or lock after 5, 15 or 60 minutes without using the application.
 
 - **Nobody can recover a forgotten password.** The locked screen then lets you start again with an empty
   database, and import your export again. The encrypted one stays in the data folder as
-  `sleep-locked-<date>.sqlite`: to try it again, quit the application and give it back the name
-  `sleep.sqlite`.
+  `sleep-locked-<date>.sqlite`, sometimes with a `sleep-locked-<date>.sqlite-wal` file that holds its
+  latest nights. To try it again:
+  1. Quit the application completely (on macOS, **Quit** from the menu, not only the window).
+  2. Move `sleep.sqlite` and any `sleep.sqlite-wal` and `sleep.sqlite-shm` out of the folder, and keep
+     them: they hold the nights imported since.
+  3. Copy `sleep-locked-<date>.sqlite` as `sleep.sqlite` and, if it exists,
+     `sleep-locked-<date>.sqlite-wal` as `sleep.sqlite-wal`. Never mix in a `-wal` file from another
+     database, and leave out the `-shm` file: SQLite rebuilds it.
 - **Only the database is encrypted.** Your CSV exports and any earlier backups stay readable: delete
   them, or keep them somewhere safe. Traces of the previous database may also remain in the free space of
   the disk, which only full-disk encryption (FileVault, BitLocker, LUKS) covers.
