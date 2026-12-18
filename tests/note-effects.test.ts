@@ -193,6 +193,25 @@ describe('note effects API', () => {
     expect(result.notes[0]!.effects.quality.delta).toBe(-27.5);
   });
 
+  it('finds no difference between identical decimal measurements', async () => {
+    // Summed naively, thirty values of 80.1 average 80.09999999999995, not 80.1.
+    const rows = Array.from({ length: 35 }, (_, index) =>
+      night(index + 1, { 'Sleep Quality': '80.1%', Notes: index < 5 ? 'Coffee' : '' }),
+    ).map((row, index) => ({
+      ...row,
+      'Went to bed': `2024-0${1 + Math.floor(index / 28)}-${String((index % 28) + 1).padStart(2, '0')} 00:00:00`,
+      'Woke up': `2024-0${1 + Math.floor(index / 28)}-${String((index % 28) + 1).padStart(2, '0')} 08:00:00`,
+    }));
+    const quality = (await effects(await app(rows))).notes[0]!.effects.quality;
+    expect(quality).toMatchObject({
+      mean: 80.1,
+      baseline: { mean: 80.1 },
+      delta: 0,
+      interval: { low: 0, high: 0 },
+      effect: 'unclear',
+    });
+  });
+
   it('rejects an invalid query', async () => {
     const instance = await app(sample);
     for (const query of [

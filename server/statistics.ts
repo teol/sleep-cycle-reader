@@ -67,8 +67,18 @@ function studentQuantile(tail: number, df: number): number {
   return (low + high) / 2;
 }
 
+/**
+ * Mean of the deviations from the first value, plus that value: a constant sample, such as
+ * thirty nights at 80.1%, then averages exactly to itself, which a plain sum does not.
+ */
+export function stableMean(values: number[]): number | null {
+  if (!values.length) return null;
+  const origin = values[0]!;
+  return origin + values.reduce((sum, value) => sum + (value - origin), 0) / values.length;
+}
+
 function meanAndVariance(values: number[]) {
-  const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+  const mean = stableMean(values)!;
   const variance =
     values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (values.length - 1);
   return { mean, variance };

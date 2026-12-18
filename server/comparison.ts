@@ -11,12 +11,12 @@ import {
   filterNights,
   filterOptions,
   matchesFilters,
-  mean,
   metricValue,
   weekdayLabels,
 } from './conditions.js';
 import { readNights } from './dashboard.js';
 import type { SleepDatabase } from './database.js';
+import { stableMean } from './statistics.js';
 
 /** Recorded values in ascending order. */
 export function measuredValues(rows: SleepNight[], metric: ComparisonMetric): number[] {
@@ -35,7 +35,7 @@ export function metricStats(
   return {
     count: rows.length,
     measuredCount: measured.length,
-    mean: mean(measured),
+    mean: stableMean(measured),
     median:
       measured.length === 0
         ? null
