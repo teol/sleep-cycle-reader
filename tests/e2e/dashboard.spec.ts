@@ -30,6 +30,8 @@ test('import, explore, filter, sort and inspect nights on a local production bui
     page.getByRole('status').filter({ hasText: 'already present and skipped' }),
   ).toBeVisible();
   await expect(page.locator('.results-status')).toHaveText('35 nights');
+  // Clearing the native selection lets the same export be chosen again immediately.
+  await expect(upload).toHaveValue('');
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(
     'You sleep 6h 51m a night, usually from 12:00 AM to 8:00 AM.',
   );

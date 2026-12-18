@@ -1,11 +1,13 @@
 <script lang="ts">
-  import { CheckCircle2, FileUp, LoaderCircle, TriangleAlert, X } from 'lucide-svelte';
+  import { LoaderCircle, X } from 'lucide-svelte';
   import { onMount, tick } from 'svelte';
   import { replaceState } from '$app/navigation';
   import * as api from '#lib/api';
   import type { DashboardResponse, SleepNight, SortKey } from '#lib/contracts';
   import { dateLabel, dateRange, daysBefore } from '#lib/format';
   import AppHeader, { views, type View } from '#lib/components/AppHeader.svelte';
+  import CsvImport from '#lib/components/CsvImport.svelte';
+  import AppMessage from '#lib/components/AppMessage.svelte';
   import ScopeBar from '#lib/components/ScopeBar.svelte';
   import SleepSky from '#lib/components/SleepSky.svelte';
   import Journal from '#lib/components/Journal.svelte';
@@ -58,14 +60,9 @@
   let settingsOpen = $state(false);
   let searchInput = $state<HTMLInputElement>();
   let windowWidth = $state(1280);
-  let dragging = $state(false);
   let opener: HTMLElement | null = null;
   let importing = $state(false);
-  let importError = $state('');
-  let notice = $state('');
-  let noticeHeld = $state(false);
-  let fileInput: HTMLInputElement;
-  let importController: AbortController | undefined;
+  let importer: ReturnType<typeof CsvImport>;
   let detailController: AbortController | undefined;
   let detailId = $state<string | null>(null);
   let detail = $state<SleepNight | null>(null);
@@ -169,15 +166,7 @@
     }
   });
 
-  // A confirmation needs no answer: it leaves on its own unless someone is reading it.
-  $effect(() => {
-    if (!notice || noticeHeld) return;
-    const timer = setTimeout(() => (notice = ''), 5000);
-    return () => clearTimeout(timer);
-  });
-
   $effect(() => () => {
-    importController?.abort();
     detailController?.abort();
   });
 
@@ -222,40 +211,9 @@
     page = 1;
   }
   function chooseFile() {
-    if (!importing) fileInput.click();
+    importer.chooseFile();
   }
-  function fileChosen(event: Event) {
-    const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    input.value = '';
-    if (file) void importFile(file);
-  }
-  async function importFile(file: File) {
-    if (importing) return;
-    importing = true;
-    importError = '';
-    notice = '';
-    noticeHeld = false;
-    importController?.abort();
-    const controller = new AbortController();
-    importController = controller;
-    try {
-      const result = await api.import(file, controller.signal);
-      if (controller.signal.aborted) return;
-      const unfinished = result.unfinished
-        ? ` ${result.unfinished.toLocaleString('en-US')} unfinished ${result.unfinished === 1 ? 'session' : 'sessions'} ignored.`
-        : '';
-      notice = `${result.inserted.toLocaleString('en-US')} ${result.inserted === 1 ? 'night' : 'nights'} imported. ${result.skipped.toLocaleString('en-US')} already present and skipped.${unfinished}`;
-      page = 1;
-      refresh += 1;
-    } catch (cause) {
-      if (!controller.signal.aborted)
-        importError =
-          cause instanceof Error ? cause.message : 'Import failed. Please try your CSV again.';
-    } finally {
-      if (!controller.signal.aborted) importing = false;
-    }
-  }
+
   async function openNight(id: string) {
     detailController?.abort();
     if (!panelOpen) opener = document.activeElement as HTMLElement | null;
@@ -355,20 +313,6 @@
     }
   }
 
-  const hasFile = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
-  function dragover(event: DragEvent) {
-    if (!hasFile(event)) return;
-    event.preventDefault();
-    dragging = !locked;
-  }
-  function drop(event: DragEvent) {
-    if (!hasFile(event)) return;
-    event.preventDefault();
-    dragging = false;
-    const file = event.dataTransfer?.files[0];
-    if (file && !locked) void importFile(file);
-  }
-
   // Tells the desktop menu that commands can be handled: the views and the search field only exist
   // once the first answer has arrived.
   $effect(() => {
@@ -418,25 +362,7 @@
   />
 </svelte:head>
 
-<svelte:window
-  bind:innerWidth={windowWidth}
-  onkeydown={keydown}
-  ondragover={dragover}
-  ondragleave={(event) => {
-    if (!event.relatedTarget) dragging = false;
-  }}
-  ondrop={drop}
-/>
-
-<input
-  bind:this={fileInput}
-  hidden
-  type="file"
-  accept=".csv,text/csv"
-  aria-label="Choose a Sleep Cycle CSV export"
-  onchange={fileChosen}
-  disabled={importing}
-/>
+<svelte:window bind:innerWidth={windowWidth} onkeydown={keydown} />
 
 <div class="app">
   <AppHeader
@@ -613,49 +539,21 @@
 
   <div class="messages">
     {#if error && data}
-      <div class="message danger" role="alert">
-        <TriangleAlert size={17} />
+      <AppMessage role="alert">
         <p>{error} Your previous results are still shown.</p>
         <button class="text-button" onclick={() => (refresh += 1)}>Try again</button>
-      </div>
+      </AppMessage>
     {/if}
-    {#if importError}
-      <div class="message danger" role="alert">
-        <TriangleAlert size={17} />
-        <p>{importError}</p>
-        <button class="text-button" onclick={chooseFile} disabled={importing}
-          >Choose another file</button
-        >
-        <button
-          class="icon-button"
-          aria-label="Dismiss import error"
-          onclick={() => (importError = '')}><X size={15} /></button
-        >
-      </div>
-    {/if}
-    {#if notice}
-      <div
-        class="message"
-        role="status"
-        onpointerenter={() => (noticeHeld = true)}
-        onpointerleave={() => (noticeHeld = false)}
-      >
-        <CheckCircle2 size={17} />
-        <p>{notice}</p>
-        <button
-          class="icon-button"
-          aria-label="Dismiss import confirmation"
-          onclick={() => (notice = '')}><X size={15} /></button
-        >
-      </div>
-    {/if}
+    <CsvImport
+      bind:this={importer}
+      bind:importing
+      {locked}
+      onimported={() => {
+        page = 1;
+        refresh += 1;
+      }}
+    />
   </div>
-
-  {#if dragging}
-    <div class="drop" aria-hidden="true">
-      <p class="display"><FileUp size={30} strokeWidth={1.5} />Drop to import your nights</p>
-    </div>
-  {/if}
 </div>
 
 <style>
@@ -771,63 +669,6 @@
     gap: 8px;
     width: max-content;
     max-width: min(560px, calc(100vw - 24px));
-  }
-  .message {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    min-height: 44px;
-    padding: 6px 8px 6px 16px;
-    border-radius: 10px;
-    background: var(--fill);
-    box-shadow: var(--shadow);
-    color: var(--on-fill);
-    animation: rise 0.2s ease-out;
-  }
-  .message > :global(svg) {
-    flex: none;
-  }
-  .message :is(button, button:hover) {
-    color: inherit;
-    background: none;
-  }
-  .message .text-button {
-    flex: none;
-  }
-  .message.danger {
-    background: var(--danger-soft);
-    color: var(--ink);
-  }
-  .message.danger > :global(svg) {
-    color: var(--danger);
-  }
-  @keyframes rise {
-    from {
-      transform: translateY(10px);
-      opacity: 0;
-    }
-  }
-  .drop {
-    position: fixed;
-    z-index: 30;
-    inset: 0;
-    display: grid;
-    place-items: center;
-    background: color-mix(in srgb, var(--paper) 88%, transparent);
-    pointer-events: none;
-  }
-  .drop::before {
-    content: '';
-    position: absolute;
-    inset: 16px;
-    border: 2px dashed var(--ink-3);
-    border-radius: 14px;
-  }
-  .drop p {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    font-size: 30px;
   }
   @media (max-width: 1000px) {
     .with-panel {

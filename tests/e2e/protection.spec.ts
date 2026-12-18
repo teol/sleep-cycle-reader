@@ -53,6 +53,20 @@ test('a locked application shows nothing but the password', async ({ page }, tes
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your nights are locked.' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Views' })).toHaveCount(0);
+  const chooser = page.getByLabel('Choose a Sleep Cycle CSV export');
+  await expect(chooser).toBeDisabled();
+  const uploads: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/import')) uploads.push(request.url());
+  });
+  const dataTransfer = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(['locked'], 'locked.csv', { type: 'text/csv' }));
+    return data;
+  });
+  await page.locator('body').dispatchEvent('dragover', { dataTransfer });
+  await expect(page.getByText('Drop to import your nights')).toHaveCount(0);
+  await page.locator('body').dispatchEvent('drop', { dataTransfer });
   const password = page.getByRole('textbox', { name: 'Password', exact: true });
   await expect(password).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath('locked.png') });
@@ -72,6 +86,8 @@ test('a locked application shows nothing but the password', async ({ page }, tes
   await password.fill(PASSWORD);
   await page.getByRole('button', { name: 'Unlock' }).click();
   await expect(password).toHaveCount(0);
+  await expect(chooser).toBeEnabled();
+  expect(uploads).toEqual([]);
   expect(actions.map(({ action }) => action)).toEqual(['unlock', 'unlock']);
 });
 
