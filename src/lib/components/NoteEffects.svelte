@@ -10,6 +10,7 @@
     type NoteEffectsResponse,
   } from '#lib/filters';
   import {
+    comparable,
     comparisonDelta,
     comparisonInterval,
     effectTone,
@@ -231,8 +232,12 @@
             </thead>
             <tbody>
               {#each current.notes as note (note.key)}
+                {@const openable = comparable(note)}
                 <tr class:focused={focus?.value === note.key}>
-                  <th scope="row" tabindex="-1" bind:this={rows[note.key]}>{note.label}</th>
+                  <th scope="row" tabindex="-1" bind:this={rows[note.key]}>
+                    <span class="label" title={note.label}>{note.label}</span>
+                    {#if !openable}<span class="too-long">Too long to open in Compare</span>{/if}
+                  </th>
                   <td class="number">{note.count.toLocaleString('en-US')}</td>
                   {#each current.metrics as metric (metric)}
                     {@const effect = note.effects[metric]}
@@ -241,17 +246,21 @@
                         ? 'unclear'
                         : effectTone(metric, effect.effect)}"
                     >
-                      <button
-                        type="button"
-                        aria-label={describe(note, metric)}
-                        title={effect.interval
-                          ? `95% interval: ${comparisonInterval(metric, effect.interval)}`
-                          : undefined}
-                        onclick={() => onopen(note, metric)}
-                        ><span class="amount">{comparisonDelta(metric, effect.delta)}</span><span
-                          class="verdict">{verdict(note, metric)}</span
-                        ></button
-                      >
+                      {#snippet difference()}<span class="amount"
+                          >{comparisonDelta(metric, effect.delta)}</span
+                        ><span class="verdict">{verdict(note, metric)}</span>{/snippet}
+                      {#if openable}
+                        <button
+                          type="button"
+                          aria-label={describe(note, metric)}
+                          title={effect.interval
+                            ? `95% interval: ${comparisonInterval(metric, effect.interval)}`
+                            : undefined}
+                          onclick={() => onopen(note, metric)}>{@render difference()}</button
+                        >
+                      {:else}
+                        <span class="cell">{@render difference()}</span>
+                      {/if}
                     </td>
                   {/each}
                 </tr>
@@ -438,7 +447,20 @@
   td.effect:last-child {
     padding-right: 0;
   }
-  .effect button {
+  .label {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    line-clamp: 3;
+  }
+  .too-long {
+    display: block;
+    color: var(--ink-3);
+    font-size: 11.5px;
+    font-weight: 450;
+  }
+  .effect :is(button, .cell) {
     display: grid;
     justify-items: end;
     width: 100%;
@@ -447,6 +469,8 @@
     border-radius: 6px;
     background: var(--cell);
     color: var(--tone);
+  }
+  .effect button {
     cursor: pointer;
   }
   .effect button:hover {

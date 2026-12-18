@@ -1,5 +1,6 @@
 import {
   numericMetrics,
+  sleepFiltersSchema,
   type ComparisonGroup,
   type ComparisonMetric,
   type EffectDirection,
@@ -89,6 +90,14 @@ const betterWhen: Record<NoteEffectMetric, 'higher' | 'lower'> = {
   regularity: 'higher',
   snoring: 'lower',
 };
+
+/** Filters hold values of up to 500 characters: a longer note cannot be opened in Compare. */
+export function comparable(group: Pick<ComparisonGroup, 'filter' | 'inverseFilter'>): boolean {
+  return (
+    sleepFiltersSchema.safeParse(group.filter).success &&
+    sleepFiltersSchema.safeParse(group.inverseFilter).success
+  );
+}
 
 const verdicts = { better: 'Better', worse: 'Worse', unclear: 'No clear effect' };
 

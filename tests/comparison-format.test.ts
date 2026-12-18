@@ -3,6 +3,7 @@ import {
   comparisonDelta,
   comparisonInterval,
   comparisonParams,
+  comparable,
   effectTone,
   effectVerdict,
   noteEffectsParams,
@@ -264,5 +265,15 @@ describe('note effects', () => {
     expect(effectVerdict('regularity', effect({ ...missing, baseline: unrecorded }), 6)).toBe(
       'Not recorded on other nights',
     );
+  });
+
+  it('opens in Compare only the notes that the filters can hold', () => {
+    const note = (key: string) => ({
+      filter: { notes: [key] },
+      inverseFilter: { excludedNotes: [key] },
+    });
+    expect(comparable(note('coffee'))).toBe(true);
+    expect(comparable(note('a'.repeat(500)))).toBe(true);
+    expect(comparable(note('a'.repeat(501)))).toBe(false);
   });
 });
