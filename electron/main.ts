@@ -105,7 +105,15 @@ function showWindow() {
 }
 
 type Command =
-  'import' | 'search' | 'overview' | 'journal' | 'trends' | 'compare' | 'settings' | 'updates';
+  | 'import'
+  | 'search'
+  | 'overview'
+  | 'journal'
+  | 'trends'
+  | 'compare'
+  | 'effects'
+  | 'settings'
+  | 'updates';
 
 /** On macOS the menu outlives the window, so the page may still have to load. */
 async function sendCommand(window: BrowserWindow, name: Command) {
@@ -184,6 +192,7 @@ function installMenu() {
           command('Journal', 'CmdOrCtrl+2', 'journal'),
           command('Trends', 'CmdOrCtrl+3', 'trends'),
           command('Compare', 'CmdOrCtrl+4', 'compare'),
+          command('Note Effects', 'CmdOrCtrl+5', 'effects'),
           { type: 'separator' },
           command('Search Nights', 'CmdOrCtrl+F', 'search'),
           { type: 'separator' },

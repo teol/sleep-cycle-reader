@@ -11,23 +11,31 @@ import {
   filterNights,
   filterOptions,
   matchesFilters,
-  mean,
   metricValue,
   weekdayLabels,
 } from './conditions.js';
 import { readNights } from './dashboard.js';
 import type { SleepDatabase } from './database.js';
+import { stableMean } from './statistics.js';
 
-function metricStats(rows: SleepNight[], metric: ComparisonMetric): MetricStats {
-  const measured = rows
+/** Recorded values in ascending order. */
+export function measuredValues(rows: SleepNight[], metric: ComparisonMetric): number[] {
+  return rows
     .map((night) => metricValue(night, metric))
     .filter((value) => value !== null)
     .sort((a, b) => a - b);
+}
+
+export function metricStats(
+  rows: SleepNight[],
+  metric: ComparisonMetric,
+  measured = measuredValues(rows, metric),
+): MetricStats {
   const middle = Math.floor(measured.length / 2);
   return {
     count: rows.length,
     measuredCount: measured.length,
-    mean: mean(measured),
+    mean: stableMean(measured),
     median:
       measured.length === 0
         ? null
@@ -37,13 +45,18 @@ function metricStats(rows: SleepNight[], metric: ComparisonMetric): MetricStats 
   };
 }
 
-function delta(a: MetricStats, b: MetricStats): number | null {
+/** Fewer than five measured nights on either side. */
+export function lowSample(a: MetricStats, b: MetricStats): boolean {
+  return a.measuredCount < 5 || b.measuredCount < 5;
+}
+
+export function delta(a: MetricStats, b: MetricStats): number | null {
   return a.mean === null || b.mean === null ? null : a.mean - b.mean;
 }
 
-type GroupDefinition = Pick<ComparisonGroup, 'key' | 'label' | 'filter' | 'inverseFilter'>;
+export type GroupDefinition = Pick<ComparisonGroup, 'key' | 'label' | 'filter' | 'inverseFilter'>;
 
-function groupDefinitions(rows: SleepNight[], groupBy: GroupKey): GroupDefinition[] {
+export function groupDefinitions(rows: SleepNight[], groupBy: GroupKey): GroupDefinition[] {
   if (groupBy === 'weekday')
     return weekdayLabels.map((label, day) => ({
       key: String(day),
@@ -110,7 +123,7 @@ export function comparison(db: SleepDatabase, query: ComparisonQuery): Compariso
       ...stats,
       baseline,
       delta: delta(stats, baseline),
-      lowSample: stats.measuredCount < 5 || baseline.measuredCount < 5,
+      lowSample: lowSample(stats, baseline),
     });
   }
   const aRows = rows.filter((night) => matchesFilters(night, query.a));

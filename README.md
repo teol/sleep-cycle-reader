@@ -1,68 +1,296 @@
+<div align="center">
+
+<img src="resources/icon.png" width="112" height="112" alt="">
+
 # Sleep Cycle Reader
 
-A private, local-first dashboard for exploring your Sleep Cycle CSV exports. Import your sleep
-history, browse trends and weekday patterns, filter and sort nights, and open a night for its full
-metrics and notes. No account or hosted service is required.
+**Your Sleep Cycle history, on your own computer.**
 
-Use it as a **desktop application** on macOS, Windows, or Linux, or run it from source as a
-**local web server**.
+Every night on one clock, your sleep over the months, and what your notes have to do with it.<br>
+No account, no cloud: your nights never leave your machine.
 
-## Desktop application
+[**Download for macOS, Windows or Linux**](https://github.com/teol/sleep-cycle-reader/releases/latest)
 
-Download the installer for your system from the
-[latest release](https://github.com/teol/sleep-cycle-reader/releases/latest), then import your Sleep
-Cycle CSV export from the dashboard. Node.js is not required.
+[![Latest release](https://img.shields.io/github/v/release/teol/sleep-cycle-reader?label=latest&color=252c73)](https://github.com/teol/sleep-cycle-reader/releases/latest)
+[![MIT license](https://img.shields.io/badge/license-MIT-4650ae)](LICENSE)
+![macOS, Windows, Linux](https://img.shields.io/badge/macOS%20·%20Windows%20·%20Linux-6f79c6)
 
-| System                | File                                                              |
-| --------------------- | ----------------------------------------------------------------- |
-| macOS (Apple Silicon) | `…-mac-arm64.dmg`                                                 |
-| macOS (Intel)         | `…-mac-x64.dmg`                                                   |
-| Windows (x64)         | `…-win-x64.exe`                                                   |
-| Linux (x64)           | `…-linux-amd64.deb` (Debian, Ubuntu) or `…-linux-x86_64.AppImage` |
+</div>
 
-**The installers are not signed with a paid developer certificate**, so your system warns you the
-first time. Compare the file with `SHA256SUMS` in the release if you want to check the download.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview-dark.webp">
+  <img src="docs/images/overview-light.webp" alt="The Overview: each of 240 nights drawn as a bar from bedtime to wake time, under the sentence “You sleep 7h 30m a night, usually from 11:25 PM to 7:14 AM.”">
+</picture>
 
-- **macOS:** open the application once and dismiss the warning, then choose **Open Anyway** in
-  **System Settings → Privacy & Security**.
-- **Windows:** in the SmartScreen window, choose **More info**, then **Run anyway**.
-- **Linux:** prefer the `.deb` on Ubuntu 24.04 and later, whose security restrictions can prevent
-  AppImages from starting. Make an AppImage executable with `chmod +x` before opening it.
+<p align="center"><sub>Every screenshot shows invented nights, not anyone's real sleep.</sub></p>
 
-The desktop application opens no network port. Its database is separate from the web server's and
-starts empty.
+## Why you might like it
+
+[Sleep Cycle](https://sleepcycle.com) records a lot about your nights, but its app shows them a few at a
+time. Sleep Cycle Reader takes the export of your **whole history** and lets you look at all of it at
+once:
+
+- **See every night at a glance.** Each night is a bar on the clock, from bedtime to wake time, colored
+  by sleep quality.
+- **Follow your sleep over months.** Time asleep, quality, snoring, time to fall asleep, noise and the
+  other measurements, by day, week or month.
+- **Find what goes with better nights.** If you tag your nights with notes in Sleep Cycle (coffee,
+  workout, stress…), see how the nights with each note differ from the others.
+- **Keep it private.** Everything stays on your computer, and you can lock it with a password.
+
+## Get started
+
+### 1. Install the application
+
+Download the file for your computer from the
+[latest release](https://github.com/teol/sleep-cycle-reader/releases/latest):
+
+| Your computer               | File to download                                                  |
+| --------------------------- | ----------------------------------------------------------------- |
+| Mac with Apple silicon (M…) | `…-mac-arm64.dmg`                                                 |
+| Mac with an Intel processor | `…-mac-x64.dmg`                                                   |
+| Windows                     | `…-win-x64.exe`                                                   |
+| Linux                       | `…-linux-amd64.deb` (Debian, Ubuntu) or `…-linux-x86_64.AppImage` |
+
+Not sure which Mac you have? Open the Apple menu → **About This Mac**: “Chip: Apple M…” means Apple
+silicon.
+
+**The first time, your computer will warn you** that the application comes from an unknown developer.
+That is because it is not signed with a paid developer certificate, not because something is wrong.
+
+<details>
+<summary><strong>macOS</strong>: open it anyway</summary>
+
+Open the application once and close the warning. Then go to **System Settings → Privacy & Security**,
+scroll down and choose **Open Anyway**. macOS remembers your choice.
+
+</details>
+
+<details>
+<summary><strong>Windows</strong>: run it anyway</summary>
+
+In the blue SmartScreen window, choose **More info**, then **Run anyway**.
+
+</details>
+
+<details>
+<summary><strong>Linux</strong>: <code>.deb</code> or AppImage</summary>
+
+Prefer the `.deb` on Ubuntu 24.04 and later, whose security restrictions can prevent AppImages from
+starting. Install it with `sudo apt install ./sleep-cycle-reader-….deb`. To use the AppImage, make it
+executable first (`chmod +x`, or **Properties → Allow executing as program**).
+
+</details>
+
+<details>
+<summary>Check that your download is intact (optional)</summary>
+
+Each release lists a `SHA256SUMS` file. Compare it with the checksum of your file: `shasum -a 256 <file>`
+on macOS or Linux, `Get-FileHash <file>` in Windows PowerShell.
+
+</details>
+
+### 2. Export your nights from Sleep Cycle
+
+In the Sleep Cycle app on your phone:
+
+- **iPhone:** **Profile → More → Account → Export Database to CSV**.
+- **Android:** **Profile → More → Database → Export Database to CSV**.
+
+Menus can move between versions of Sleep Cycle: if you cannot find the option, see
+[Sleep Cycle's help page](https://support.sleepcycle.com/hc/en-us/articles/12221835792796-I-d-like-to-export-my-data-from-Sleep-Cycle).
+Then send the file to your computer, by AirDrop, by email to yourself or through a cloud drive. It is
+usually called `My complete sleep data.csv`.
+
+### 3. Open it
+
+Drag the file into the Sleep Cycle Reader window, or choose **Import**. That's it.
+
+To add your latest nights later, export again and import the new file: the nights already there are
+recognized and skipped.
+
+## A tour
+
+### Overview: all your nights on the clock
+
+The first view draws every night as one bar, from bedtime to wake time, over a sky that follows the
+hours. Each bar is shaded by sleep quality, as the legend under the chart shows. A sentence sums up how long and when you usually sleep;
+the figures below give your average quality, the share of your time in bed spent asleep, the nights that
+reached 8 hours and your regularity. Naps and other rare sessions at unusual hours are cut at the edge
+of the chart and counted below it.
+
+### Journal and night details
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/night-dark.webp">
+  <img src="docs/images/night-light.webp" alt="The Journal lists nights with their quality, time asleep and notes; the details of one night are open on the right.">
+</picture>
+
+The **Journal** lists your nights, which you can sort by date, quality, time asleep and more. Choose
+any night, here or in a chart, to see **everything Sleep Cycle measured** that night: bedtime and wake
+time, snoring, coughing, breathing disruptions, noise, light, weather, steps, alertness… Use the ← and
+→ keys to move to the previous or next night, and Escape to close.
+
+### Trends: your sleep over the months
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/trends-dark.webp">
+  <img src="docs/images/trends-light.webp" alt="Trends: time asleep and sleep quality over eight months, with a 14-day average, and averages by day of the week.">
+</picture>
+
+Time asleep and quality on the same dates, with a 14-day average, and which day of the week you sleep
+longest. Below, **All measurements** draws the charts of Sleep Cycle's statistics tab: regularity,
+bedtime, wake time, quality, time in bed, time asleep, time to fall asleep, snoring, breathing
+disruptions, coughing, noise, steps and light. Group them by day, week or month. Pointing at one chart
+shows the same date in all the others.
+
+### Effects: what your notes go with
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/effects-dark.webp">
+  <img src="docs/images/effects-light.webp" alt="Note effects: one row per note (Coffee, Glass of wine, Late dinner, Reading, Stress, Workout), one column per measurement, with differences marked Better, Worse or No clear effect.">
+</picture>
+
+If you add notes to your nights in Sleep Cycle, **Effects** compares the nights with each note to all
+your other nights: one row per note, one column for quality, time asleep, time to fall asleep,
+regularity and snoring. It shows the notes recorded on at least five nights; you can change that
+minimum.
+
+A difference is marked **Better** or **Worse** when its 95% confidence interval leaves out zero, and
+faded as **No clear effect** otherwise. Some differences can still look clear by chance. Falling asleep
+sooner and snoring less count as better. Choose any difference to open it in **Compare**, or choose a
+note in a night's details to find its row, if that note is on enough nights.
+
+### Compare: any two groups of nights
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/compare-dark.webp">
+  <img src="docs/images/compare-light.webp" alt="Compare: snoring time by note, with nights tagged Glass of wine set against all other nights.">
+</picture>
+
+Rank your notes, cities, weather or days of the week by one of seven outcomes (sleep quality, time
+asleep, time in bed, time to fall asleep, regularity, snoring time or sleep efficiency), then put two
+groups of nights side by side: with and without a note, or any two sets of conditions you define.
+
+<details>
+<summary>More about Compare</summary>
+
+- Each group is compared with **the other nights** in view, not with an overall average that includes
+  the group itself. A night with several notes counts in each of them.
+- **Define A and B** combines separate conditions and dates for each side. Both sides stay within the
+  filters already set for the whole window; nights in both groups are counted as overlap. An empty side
+  means all nights in view.
+- Nights where a measurement was not recorded are left out of its averages. Groups with fewer than five
+  measured nights on either side are marked **Low sample**.
+- Differences in percentages are in percentage points (`pp`); differences in durations are in
+  minutes. Arrows show a higher or lower number, not better or worse health.
+
+</details>
+
+### Filters and search
+
+The bar at the top applies to every view: the last 30 days, 90 days or year, any dates you choose, a
+minimum quality, and a search through notes and cities. **Filters** adds everything else: notes to
+include or exclude, cities, weather, days of the week, snoring, bedtime and wake time windows (even
+across midnight), and ranges for any measurement. Changes take effect when you choose **Apply
+filters**. Next to each choice is the number of its nights among those your other rules leave, next to
+each exclusion the number of nights it removes, and below the editor the number of nights that match
+everything.
+
+### Shortcuts
+
+| Action                  | Keys                                      |
+| ----------------------- | ----------------------------------------- |
+| Search notes and cities | `/`, or `Ctrl`/`Cmd` + `F` on the desktop |
+| Previous or next night  | `←` `→` while a night is open             |
+| Close a panel           | `Escape`                                  |
+| Import a file           | `Ctrl`/`Cmd` + `O` on the desktop         |
+| Overview … Effects      | `Ctrl`/`Cmd` + `1` to `5` on the desktop  |
+| Settings                | `Ctrl`/`Cmd` + `,` on the desktop         |
+
+The sun and moon buttons choose a light or dark theme; until you choose, it follows your system.
+
+## Reading the numbers
+
+- **None of this is medical advice.** Sleep Cycle's measurements are estimates from a phone, and the
+  8-hour target is a general guideline, not a recommendation for you.
+- **A note that goes with a difference does not cause it.** Notes often come together (a late dinner
+  with a glass of wine), and season, schedule or travel can explain a difference too. Look at many
+  nights rather than one.
+- **With many notes, a few differences will look clear by chance.** Consecutive nights also resemble
+  each other, which makes differences look surer than they are. And a night without a note does not
+  prove that the thing did not happen.
+- **A missing measurement is not a zero.** Nights where something was not recorded are simply left out.
+- **Times are those of the clock where you slept.** The export has no time zone, so travel and daylight
+  saving changes can look odd.
+
+## Your data stays yours
+
+- **Nothing is sent anywhere.** No account, no analytics, no tracking, no cloud sync. Fonts and icons
+  are part of the application.
+- The only connection the application makes is to GitHub, to check for updates, and only when you ask
+  or turn on the check at startup. GitHub then sees your IP address, as for any download, but no sleep
+  data and nothing that identifies your installation.
+- Your nights are kept in one file, `sleep.sqlite`, in the folder below. Uninstalling the application
+  does not delete it.
+
+| System  | Data folder                                         |
+| ------- | --------------------------------------------------- |
+| macOS   | `~/Library/Application Support/Sleep Cycle Reader/` |
+| Windows | `%APPDATA%\Sleep Cycle Reader\`                     |
+| Linux   | `~/.config/Sleep Cycle Reader/`                     |
 
 ### Password
 
-Open **Settings** and choose **Set a password…** to encrypt the whole sleep database. The application
-then asks for the password each time it opens, and nothing can be read before. On macOS, where the
-application keeps running without a window, closing the window locks it too. You can also choose **Lock
-now**, or lock after 5, 15 or 60 minutes without using the application.
+Open **Settings** (the gear button) and choose **Set a password…** to encrypt all your nights. The
+application then asks for the password each time it opens, and nothing can be read before. You can also
+choose **Lock now**, or lock after 5, 15 or 60 minutes without use. On macOS, where the application keeps
+running without a window, closing the window locks it too.
 
-- **Nobody can recover a forgotten password.** The locked screen then lets you start again with an empty
-  database, and import your export again. The encrypted one stays in the data folder as
-  `sleep-locked-<date>.sqlite`, sometimes with a `sleep-locked-<date>.sqlite-wal` file that holds its
-  latest nights. To try it again:
-  1. Quit the application completely (on macOS, **Quit** from the menu, not only the window).
-  2. Move `sleep.sqlite` and any `sleep.sqlite-wal` and `sleep.sqlite-shm` out of the folder, and keep
-     them: they hold the nights imported since.
-  3. Copy `sleep-locked-<date>.sqlite` as `sleep.sqlite` and, if it exists,
-     `sleep-locked-<date>.sqlite-wal` as `sleep.sqlite-wal`. Never mix in a `-wal` file from another
-     database, and leave out the `-shm` file: SQLite rebuilds it.
+> [!IMPORTANT]
+> **Nobody can recover a forgotten password**, not even the author. You can then start again with an
+> empty database and import your export again.
+
+<details>
+<summary>Forgot your password? How to try again later</summary>
+
+When you start again, the encrypted database stays in the data folder as `sleep-locked-<date>.sqlite`,
+sometimes with a `sleep-locked-<date>.sqlite-wal` file that holds its latest nights. To try it again:
+
+1. Quit the application completely (on macOS, **Quit** from the menu, not only the window).
+2. Move `sleep.sqlite` and any `sleep.sqlite-wal` and `sleep.sqlite-shm` out of the folder, and keep
+   them: they hold the nights imported since.
+3. Copy `sleep-locked-<date>.sqlite` as `sleep.sqlite` and, if it exists,
+   `sleep-locked-<date>.sqlite-wal` as `sleep.sqlite-wal`. Never mix in a `-wal` file from another
+   database, and leave out the `-shm` file: SQLite rebuilds it.
+
+</details>
+
+<details>
+<summary>What a password protects, and what it does not</summary>
+
 - **Only the database is encrypted.** Your CSV exports and any earlier backups stay readable: delete
   them, or keep them somewhere safe. Traces of the previous database may also remain in the free space of
   the disk, which only full-disk encryption (FileVault, BitLocker, LUKS) covers.
 - A password protects the files, not a running session: a malicious program on your computer can read
   what an unlocked application shows.
+- The database is encrypted with AEGIS-256, which also detects modifications. Its key is derived from
+  the password with Argon2id (256 MiB, 3 passes), so each guess is slow and expensive; this is also why
+  unlocking takes a moment. Versions older than this feature cannot open an encrypted database.
 
-The database is encrypted with AEGIS-256, which also detects modifications. Its key is derived from the
-password with Argon2id (256 MiB, 3 passes), so each guess is slow and expensive; this is also why
-unlocking takes a moment. Versions older than this feature cannot open an encrypted database.
+</details>
+
+### Backups
+
+The application does not make backups for you. To keep a copy, **quit it completely first**, then copy
+the whole data folder (not only `sleep.sqlite`: the files next to it can hold your latest nights)
+somewhere safe. Restore it the same way, with the application closed. Keeping your Sleep Cycle export
+is a good backup too: you can always import it again.
 
 ### Updates
 
-Open **Settings** (the gear button, or `Ctrl`/`Cmd`+`,`) and choose **Check for updates**. Nothing is
-downloaded or installed until you ask for it, and your sleep data is kept.
+Open **Settings** and choose **Check for updates**. Nothing is downloaded or installed until you ask,
+and your nights are kept.
 
 | System                    | What happens                                                             |
 | ------------------------- | ------------------------------------------------------------------------ |
@@ -72,281 +300,74 @@ downloaded or installed until you ask for it, and your sleep data is kept.
 
 macOS only lets an application replace itself when it is signed with an Apple developer certificate,
 which this project does not have. **Check when the application opens** is off by default; when it is on
-and a new version exists, the gear button shows a dot. Versions 0.1.5 and earlier have no update
-check: install a newer release over them once.
+and a new version exists, the gear button shows a dot. Versions 0.1.5 and earlier have no update check:
+install a newer release over them once.
 
 An AppImage whose file name contains a version, as in the releases, is replaced by a file named after
 the new version, so a shortcut to the old file stops working. Rename it without a version number, for
 example `Sleep-Cycle-Reader.AppImage`, to keep the same name after each update.
 
-## Run from source
+## Questions
 
-### Requirements
+<details>
+<summary><strong>Is this an official Sleep Cycle app?</strong></summary>
 
-- **Node.js 22.22+ on the 22.x line, or Node.js 24.x LTS**.
-- **Yarn 4.18.1**, selected by `packageManager` through Corepack. Install Corepack separately if your
-  Node.js distribution does not include it.
-- A native build toolchain if `better-sqlite3` has no prebuilt binary for your Node.js/OS combination:
-  Python and a C/C++ compiler (for example, Xcode Command Line Tools on macOS or build-essential on
-  Linux).
+No. It is an independent, free and open-source project, not affiliated with or endorsed by Sleep Cycle
+AB. It only reads the file that Sleep Cycle lets you export.
 
-### Quick start
+</details>
 
-From the repository root:
+<details>
+<summary><strong>Does it cost anything?</strong></summary>
 
-```sh
-corepack enable
-yarn install --immutable
-yarn dev
-```
+No. It is free, under the [MIT license](LICENSE).
 
-Open **http://127.0.0.1:5173**. The development API runs at **http://127.0.0.1:3210**; the frontend
-proxies API requests to it. Keep both services bound to `127.0.0.1`.
+</details>
 
-If `My complete sleep data.csv` exists at the repository root, it is imported automatically at
-startup. Otherwise, the app starts with an empty database: use the CSV import control in the UI to
-load your Sleep Cycle export. Subsequent starts skip already-imported nights.
+<details>
+<summary><strong>The import was refused. What now?</strong></summary>
 
-### Production build
+The message says what was wrong, and nothing is imported until the whole file is valid, so you never end
+up with half a file. Sleep Cycle Reader reads the CSV export with its current columns; an older or newer
+layout may not be supported yet. You can [open an issue](https://github.com/teol/sleep-cycle-reader/issues)
+with the error message, but **never attach your export**: it contains your sleep history, notes and
+cities.
 
-```sh
-yarn build
-yarn start
-```
+</details>
 
-Open **http://127.0.0.1:3210**. One local backend process serves both the API and the built static
-frontend. A production build is still a local application, not a public deployment configuration.
+<details>
+<summary><strong>I edited my export and imported it again, but nothing changed.</strong></summary>
 
-### Configuration
+A night already imported is recognized by its bedtime and wake time, and skipped rather than replaced.
+Only new nights are added.
 
-The backend reads environment variables from its process. **`.env` files are not loaded
-automatically**; `.env.example` documents the supported settings. Use a shell environment prefix,
-for example on macOS/Linux:
+</details>
 
-```sh
-PORT=3210 DATABASE_PATH=./data/sleep.sqlite SLEEP_CSV_PATH='' yarn dev
-```
+<details>
+<summary><strong>Why is one of my notes split into several?</strong></summary>
 
-| Variable         | Default                      | Purpose                                                      |
-| ---------------- | ---------------------------- | ------------------------------------------------------------ |
-| `PORT`           | `3210`                       | Backend HTTP port.                                           |
-| `DATABASE_PATH`  | `data/sleep.sqlite`          | Local SQLite database path.                                  |
-| `SLEEP_CSV_PATH` | `My complete sleep data.csv` | CSV to import at startup; an empty value disables this step. |
+Sleep Cycle separates the notes of a night with colons, so a colon inside a note also splits it. Commas,
+semicolons, `|` and line breaks split notes too. Upper and lower case and extra spaces are ignored, so
+“Coffee” and “coffee ” are the same note.
 
-Default paths are relative to the project directory; relative paths you set yourself follow the
-working directory, so run commands from the repository root. The development
-frontend targets API port `3210`; keep that default unless you also update its proxy configuration.
-To choose a different startup export, quote paths containing spaces:
+</details>
 
-```sh
-SLEEP_CSV_PATH='/absolute/path/to/sleep export.csv' yarn dev
-```
+<details>
+<summary><strong>Can I use it on my phone, or in a browser?</strong></summary>
 
-### Desktop application from source
+It is a desktop application. People comfortable with a terminal can also run it as a local web server
+and use it in a browser on the same computer: see [the development guide](docs/development.md).
 
-```sh
-yarn build
-yarn start:electron
-```
+</details>
 
-`yarn package` builds installers for the current operating system in `release/`. Packaging stops if
-anything other than the application and its dependencies, such as a local export or database, would be
-included. The environment variables above configure the web server only.
+## Contributing
 
-Started from source, the application uses a separate `Sleep Cycle Reader (development)` data folder, so
-unreleased migrations never touch the installed application's database. Both can be open at once.
+Bug reports and ideas are welcome in the [issues](https://github.com/teol/sleep-cycle-reader/issues).
+To run the application from source, build it or change it, see
+[the development guide](docs/development.md); the API is described in
+[`server/README.md`](server/README.md). Please use invented data only, never your own export.
 
-## Explore and compare
+## License
 
-- **Overview** draws every night as one bar on the clock, from bedtime to wake time, over a sky that
-  follows the hours. Bar color shows sleep quality. Rare sessions outside the hours of most nights,
-  such as naps, are cut at the edge of the chart and counted below it.
-- **Journal** lists nights with sorting and paging.
-- **Trends** plots time asleep and quality on the same dates, and averages by wake day. Histories
-  longer than 45 nights also get a 14-day average.
-  Below, **All measurements** draws the charts of the Sleep Cycle statistics tab: regularity, bedtime,
-  wake time, quality, time in bed, time asleep, time to fall asleep, snoring, breathing disruptions,
-  coughing, noise, steps and light. Group them by day, week or month, or fit all nights in view.
-  Pointing at one chart shows the same date in every other; choosing a month or a week looks closer,
-  and choosing a day opens its night. Dashed lines are averages of the dates shown. These charts count
-  one sleep per wake date, the longest, so a nap does not shift the averages.
-- **Compare** ranks recorded conditions and compares two groups of nights.
-
-Choose a night anywhere to open its details beside the view; the left and right arrow keys move to the
-previous or next night, and Escape closes the panel. Date, quality, search and advanced filters apply
-to all views. Import with the button, or by dropping the CSV file in the window. In the desktop
-application, the menu bar also offers import (`Ctrl`/`Cmd`+`O`), search (`F`), the views (`1` to `4`),
-settings (`,`) and the update check.
-
-Use the **Color theme** buttons in the top bar to choose Light or Dark. Until you do, the theme follows
-your operating system, including changes while the application is open. An explicit preference is saved in browser
-storage; no preference or health data is sent to a remote service.
-
-### Advanced filters
-
-Open **Filters** to combine recorded note tags (any or all), exclusions, cities, weather,
-recording status, wake weekdays, snoring detection, and bedtime/wake-time windows. Time windows can
-cross midnight. Add inclusive measurement bounds for sleep duration, quality, regularity, snoring,
-steps, temperature, pressure, noise, light, breathing, movements, alertness, and the other available
-numeric measurements. The form displays hours/minutes/hPa but stores the original seconds/Pa.
-
-Draft changes take effect only after **Apply filters**. Numeric bounds require a recorded value;
-missing values never count as zero. Each rule intersects the main date, quality, and text filters.
-Choices and their counts follow every other filter, including rules you have not applied yet: with the
-last 30 days selected, only the cities of those nights are listed. A list ignores its own
-selected values, so alternatives stay available. Counts under **Exclude** are the nights each exclusion removes.
-
-Sleep Cycle note strings are split on `:` (and common separators `;`, `,`, `|`, or newlines).
-Surrounding whitespace and case are normalized, and a repeated tag counts once per night. Original
-notes are never rewritten. A colon inside a free-text note will therefore also create separate tags.
-
-### Compare conditions
-
-Open **Compare** in the navigation. Group nights by note, city, weather, or wake weekday;
-choose an outcome and minimum group size; rank by mean, median, difference, or sample size. Each
-group is compared with its **complement**: other nights within the same global filter scope, not an
-overall mean that includes the group itself. Note groups may overlap with each other.
-
-Choose **Compare [condition]** for a ready-made with/without-recorded-condition comparison, or
-expand **Define A and B** to combine separate conditions and date ranges for A and B.
-Both cohorts intersect the global filters; to compare two periods, leave the global date range wide
-enough for both. Shared nights are explicitly counted as overlap. Empty cohort rules mean all nights
-in the global scope, not an automatic opposite cohort.
-
-Counts and measured counts are separate. Missing outcomes are excluded from means and medians.
-Groups with fewer than five measured nights on either side are marked **Low sample**, not hidden.
-Percentage differences use percentage points (`pp`); duration differences use minutes. Comparison
-efficiency is a mean of per-night efficiencies (excluding zero time in bed), whereas the dashboard
-KPI uses total time asleep / total time in bed; these can differ.
-
-**These are descriptive associations, not causal or medical conclusions.** A missing tag does not
-prove a condition was absent; other tags, location, season, and schedule can confound comparisons.
-The dashboard does not claim statistical significance.
-
-## Import and data model
-
-- The importer reads all **26 fields** in the supported Sleep Cycle export, including notes and
-  less frequently recorded metrics. The night detail view makes these available without crowding
-  the dashboard.
-- The three **Alertness** columns are optional: Sleep Cycle leaves them out of the export when no
-  alertness test was ever taken, and those values are then stored as `null`.
-- Percentages are normalized as numeric percentage values; durations are stored in seconds.
-  Missing optional measurements remain `null`, not zero.
-- Import is validated and **all-or-nothing**: an invalid row rejects the import rather than leaving
-  a partially imported file.
-- **Unfinished sessions** (no time in bed and a placeholder wake time) are ignored, and the import
-  message reports how many. Any stored by an earlier version are removed at the next startup.
-- A matching **bedtime + wake time** identifies a duplicate. Duplicates are skipped, not overwritten:
-  editing other fields in a CSV and reimporting will not update the existing night.
-- Timestamps are preserved as exported **wall-clock times**. The export has no timezone, so the app
-  does not infer one or convert times. Nights are grouped by their **wake date**.
-- The **8-hour** sleep goal is a general visualization guideline, not a personalized recommendation
-  or medical advice. Sleep Cycle measurements and derived summaries are not clinical diagnoses.
-
-## Privacy, storage, and backups
-
-Your export is sent only to the local backend and stored in SQLite. The web server uses
-`data/sleep.sqlite` by default. The desktop application uses `sleep.sqlite` in its data folder, which
-uninstalling does not remove:
-
-| System  | Desktop data folder                                 |
-| ------- | --------------------------------------------------- |
-| macOS   | `~/Library/Application Support/Sleep Cycle Reader/` |
-| Windows | `%APPDATA%\Sleep Cycle Reader\`                     |
-| Linux   | `~/.config/Sleep Cycle Reader/`                     |
-
-Application data stays on your machine: there is no telemetry, analytics, remote font
-loading, or cloud sync. The desktop application contacts GitHub only to check for and download
-updates, when you ask it to or if you turned on the check at startup. GitHub then sees your IP address,
-as for any download, but no sleep data and no identifier of your installation.
-
-- **Do not expose either server to your LAN or the Internet.** This is a single-user, loopback-only
-  tool, not an authenticated multi-user service. Keep the bind address at `127.0.0.1`; do not add a
-  public reverse proxy, tunnel, or port-forward.
-- **The database is not encrypted until you [set a password](#password)**, which only the desktop
-  application offers. Without one, anyone with access to the database or its backups can read sensitive
-  sleep history, notes, and location fields. Use appropriate OS account, filesystem, and disk-encryption
-  protections.
-- Backups are manual. Stop the backend or quit the desktop application completely before copying the
-  SQLite database to a secure location. Do not copy only the main database file while the process is writing: SQLite may have
-  companion journal/WAL files. Restore a backup only while the backend is stopped as well.
-- Personal exports, `data/`, SQLite files, and `.env` files are ignored by Git. **All `*.csv` files
-  are ignored**, not only the default export. Do not force-add real sleep data, databases, screenshots
-  containing private information, or secrets to a contribution.
-
-## Design
-
-| Layer    | Technology and responsibility                                                                                  |
-| -------- | -------------------------------------------------------------------------------------------------------------- |
-| Renderer | Svelte 5, SvelteKit 3 with `adapter-static` in SPA mode; Vite 8 and TypeScript 6.                              |
-| UI       | Tailwind CSS 4, DaisyUI 5, and local Lucide icons; charts and night details run in the browser.                |
-| Service  | Fastify 5 provides the HTTP API and serves static assets in production.                                        |
-| Storage  | Drizzle ORM over SQLite via `better-sqlite3-multiple-ciphers`, owned by the backend process.                   |
-| Desktop  | Electron hosts the same service in its main process and packages it with electron-builder.                     |
-| Boundary | A renderer-side HTTP adapter and shared TypeScript contracts keep Node.js and database code out of the client. |
-
-The renderer talks to the service over HTTP rather than opening SQLite directly. In the desktop
-application, requests to the private `app://` scheme are passed to Fastify in memory
-(`electron/protocol.ts`): no port is opened, and the fixed origin keeps browser storage across
-launches.
-
-## Development and validation
-
-```sh
-yarn check          # Svelte and TypeScript checks, including the backend
-yarn test           # Run the Vitest suite once
-yarn test:watch     # Interactive test runner
-yarn test:coverage  # Tests with V8 coverage
-yarn build          # Build the SPA and backend
-yarn format:check   # Verify formatting
-yarn format         # Apply formatting
-```
-
-Browser smoke tests exercise a production build with synthetic records on desktop and mobile:
-
-```sh
-yarn build
-yarn playwright install chromium
-yarn test:e2e
-```
-
-The test backend uses an isolated in-memory database and disables automatic import; it never reads
-your export or writes to your real database. Screenshots and traces contain synthetic records only
-and are ignored by Git.
-
-The desktop smoke test imports synthetic records into a temporary profile and restarts the
-application. Set `ELECTRON_APP_PATH` to test a packaged executable instead of the local build:
-
-```sh
-yarn build
-yarn test:electron
-```
-
-`yarn db:generate` generates Drizzle migration artifacts when changing the schema; review generated
-changes before using them. Use synthetic, non-personal data for tests. Keep fixture data in
-TypeScript (for example, strings in `.ts` files), not tracked `.csv` files.
-
-Pull-request CI runs an immutable install, type checks, coverage tests, the production build, and
-formatting checks on Ubuntu with Node.js 22 and 24, plus Chromium
-desktop/mobile smoke tests on Node.js 22. It also packages the Linux application without building its
-installers, and runs the desktop smoke test on it.
-
-Every push to `main` runs the same checks, then packages and tests the application on macOS, Windows,
-and Linux. If all three succeed, the installers are published as a GitHub release. The version takes its
-major and minor numbers from `package.json` and its patch number from the workflow run. Pull requests
-never publish. The `latest*.yml` files of a release describe its installers to the applications looking
-for updates, with their checksums: do not remove them.
-
-Dependabot checks weekly and groups the frontend/testing toolchain to keep tightly coupled Svelte, Vite, and Vitest packages together.
-Security updates have a separate group.
-
-## Limitations
-
-- Import targets the supported Sleep Cycle CSV layout, not arbitrary CSV or every historic/future
-  export format. Keep an original copy of your export.
-- The app is local and single-user: no cloud sync, automatic backups or user accounts are provided, and
-  the web server does not encrypt its database. Imported records are not updated by duplicate imports.
-- Timezone information cannot be recovered from the export; travel and daylight-saving transitions
-  may be ambiguous. Missing measurements must not be interpreted as recorded zeros.
-- Automated checks do not replace manual accessibility testing. The Intel macOS
-  build is packaged but not launched by CI.
+[MIT](LICENSE). Sleep Cycle is a trademark of Sleep Cycle AB, used here only to say which exports this
+application reads.

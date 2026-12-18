@@ -5,12 +5,14 @@ import fastifyStatic from '@fastify/static';
 import {
   comparisonQuerySchema,
   dashboardQuerySchema,
+  noteEffectsQuerySchema,
   optionsQuerySchema,
 } from '../src/lib/contracts.js';
 import { comparison } from './comparison.js';
 import { appOptionsSchema, configurationError } from './config.js';
 import { dashboard, findNight, options as filterChoices } from './dashboard.js';
 import { ImportError, importSleepCsv, importSleepFile, MAX_CSV_BYTES } from './import.js';
+import { noteEffects } from './note-effects.js';
 import { registerProtectionRoutes } from './protection.js';
 import { registerUpdateRoutes, type UpdateService } from './updates.js';
 import { LockedError, Vault } from './vault.js';
@@ -136,6 +138,14 @@ export async function createApp(options: AppOptions = {}) {
           error: `Invalid comparison query: ${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`,
         });
       return comparison(vault.db, parsed.data);
+    });
+    app.get('/api/note-effects', async (request, reply) => {
+      const parsed = noteEffectsQuerySchema.safeParse(request.query);
+      if (!parsed.success)
+        return reply.code(400).send({
+          error: `Invalid note effects query: ${parsed.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; ')}`,
+        });
+      return noteEffects(vault.db, parsed.data);
     });
     app.get<{ Params: { id: string } }>('/api/nights/:id', async (request, reply) => {
       const night = findNight(vault.db, request.params.id);

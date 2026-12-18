@@ -112,6 +112,17 @@ can select either side within that same global scope. The empty string group key
 represents missing notes/city/weather, with a presence filter and its inverse.
 Weekday keys are strings `0` through `6` (Monday first).
 
+`GET /api/note-effects` accepts the same global query plus `minNights` (default 5). It returns
+`NoteEffectsResponse` from `src/lib/filters.ts`: `metrics` (the outcome columns, `noteEffectMetrics`),
+`count` (nights in view) and `notes`, one per note tag on at least `minNights` nights, in
+`/api/options` order. A note has `key`, `label`, `count`, `baselineCount`, the same `filter` and
+`inverseFilter` as its `/api/compare` group, and `effects`, keyed by metric. Each effect holds the
+statistics below for the note's nights and their complement (`baseline`), `delta`, `lowSample`,
+`interval`, the 95% Welch interval of `delta` (null with fewer than two measured nights on a side;
+zero width when neither side varies), and `effect`: `higher` or `lower` when the interval leaves out
+zero, `unclear` otherwise. Nights without notes are not a note and are not listed. The statistics
+live in `server/statistics.ts`, without dependencies.
+
 Statistics expose total `count`, non-null `measuredCount`, mean and median. Empty
 measurements produce null statistics/deltas. Comparison efficiency averages
 per-night ratios, unlike the dashboard's weighted overall efficiency. `lowSample`

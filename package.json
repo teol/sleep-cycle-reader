@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Private, local-first dashboard for Sleep Cycle CSV exports.",
   "author": "teol",
+  "license": "MIT",
   "homepage": "https://github.com/teol/sleep-cycle-reader",
   "private": true,
   "type": "module",
@@ -29,6 +30,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "test:electron": "playwright test --config playwright.electron.config.ts",
+    "screenshots": "yarn build && playwright test --config playwright.screenshots.config.ts",
     "db:generate": "drizzle-kit generate",
     "format": "prettier --write .",
     "format:check": "prettier --check ."

@@ -1,6 +1,8 @@
 import type { DashboardQuery, SleepNight } from '../src/lib/contracts.js';
 import {
+  conditionLabels,
   normalizeCondition,
+  noteTagLabels,
   noteTags,
   type FacetOption,
   type FilterOptions,
@@ -121,15 +123,12 @@ function facetOptions(rows: SleepNight[], field: 'notes' | 'city' | 'weather'): 
   const options = new Map<string, FacetOption>();
   for (const night of rows) {
     const raw = night[field] ?? '';
-    const tokens = field === 'notes' ? raw.split(/[:;,|\r\n]+/) : [raw];
-    const seen = new Set<string>();
-    for (const token of tokens) {
-      const value = normalizeCondition(token);
-      if (!value || seen.has(value)) continue;
-      seen.add(value);
+    for (const { value, label } of field === 'notes'
+      ? noteTagLabels(raw)
+      : conditionLabels([raw])) {
       const option = options.get(value);
       if (option) option.count++;
-      else options.set(value, { value, label: token.trim().replace(/\s+/g, ' '), count: 1 });
+      else options.set(value, { value, label, count: 1 });
     }
   }
   return [...options.values()].sort((a, b) => (a.value < b.value ? -1 : a.value > b.value ? 1 : 0));

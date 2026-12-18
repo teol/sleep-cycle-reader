@@ -13,13 +13,14 @@
   import MetricGallery from '#lib/components/MetricGallery.svelte';
   import WeekdayChart from '#lib/components/WeekdayChart.svelte';
   import ComparisonPanel from '#lib/components/ComparisonPanel.svelte';
+  import NoteEffects from '#lib/components/NoteEffects.svelte';
   import LockScreen from '#lib/components/LockScreen.svelte';
   import FilterEditor from '#lib/components/FilterEditor.svelte';
   import SettingsDialog from '#lib/components/SettingsDialog.svelte';
   import NightPanel from '#lib/components/NightPanel.svelte';
   import Welcome from '#lib/components/Welcome.svelte';
   import { watchInactivity } from '#lib/auto-lock';
-  import type { SleepFilters } from '#lib/filters';
+  import type { ComparisonRequest, NoteEffect, NoteEffectMetric, SleepFilters } from '#lib/filters';
   import { initializeUpdates, runUpdate, updateState } from '#lib/updates';
 
   let data = $state<DashboardResponse | null>(null);
@@ -46,7 +47,12 @@
     journal: false,
     trends: false,
     compare: false,
+    effects: false,
   });
+  /** Set from the note effects, to open their comparison. */
+  let comparisonRequest = $state<ComparisonRequest | null>(null);
+  /** Set from a night, to show the effect of one of its notes. */
+  let effectsFocus = $state<{ value: string; label: string } | null>(null);
   /** The side panel shows one thing at a time: the filters, or the night `detailId`. */
   let filtersOpen = $state(false);
   let settingsOpen = $state(false);
@@ -305,8 +311,25 @@
     if (emptyDatabase) return;
     opened[next] = true;
     view = next;
+    // A note shown from a night is for this visit only.
+    if (next !== 'effects') effectsFocus = null;
     if (narrow && panelOpen) void closePanel();
     if (location.hash !== `#${next}`) replaceState(`#${next}`, {});
+  }
+
+  function compareNote(note: NoteEffect, metric: NoteEffectMetric) {
+    comparisonRequest = {
+      label: note.label,
+      filter: note.filter,
+      inverseFilter: note.inverseFilter,
+      metric,
+    };
+    showView('compare');
+  }
+
+  function showNoteEffect(tag: { value: string; label: string }) {
+    effectsFocus = { ...tag };
+    showView('effects');
   }
 
   function keydown(event: KeyboardEvent) {
@@ -472,7 +495,7 @@
     />
     <div class="workspace" class:with-panel={panelOpen}>
       <main inert={narrow && panelOpen}>
-        {#if summary.count === 0 && view !== 'compare'}
+        {#if summary.count === 0 && view !== 'compare' && view !== 'effects'}
           <div class="no-results">
             <h1 class="display">No nights match.</h1>
             <p>Try a wider date range, a lower quality, or another search.</p>
@@ -523,7 +546,24 @@
         {/if}
         {#if opened.compare}
           <div class="view" id="view-compare" hidden={view !== 'compare'}>
-            <ComparisonPanel {query} {refresh} active={view === 'compare'} />
+            <ComparisonPanel
+              {query}
+              {refresh}
+              active={view === 'compare'}
+              request={comparisonRequest}
+              onrequestapplied={() => (comparisonRequest = null)}
+            />
+          </div>
+        {/if}
+        {#if opened.effects}
+          <div class="view" id="view-effects" hidden={view !== 'effects'}>
+            <NoteEffects
+              {query}
+              {refresh}
+              active={view === 'effects'}
+              onopen={compareNote}
+              focus={effectsFocus}
+            />
           </div>
         {/if}
       </main>
@@ -564,6 +604,7 @@
             onretry={() => detailId && openNight(detailId)}
             onprevious={nightAt(detailIndex - 1)}
             onnext={nightAt(detailIndex + 1)}
+            onnote={showNoteEffect}
           />
         {/if}
       </aside>
