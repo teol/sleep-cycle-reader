@@ -311,6 +311,8 @@
     if (emptyDatabase) return;
     opened[next] = true;
     view = next;
+    // A note shown from a night is for this visit only.
+    if (next !== 'effects') effectsFocus = null;
     if (narrow && panelOpen) void closePanel();
     if (location.hash !== `#${next}`) replaceState(`#${next}`, {});
   }
@@ -549,6 +551,7 @@
               {refresh}
               active={view === 'compare'}
               request={comparisonRequest}
+              onrequestapplied={() => (comparisonRequest = null)}
             />
           </div>
         {/if}

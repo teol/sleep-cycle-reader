@@ -68,6 +68,11 @@ test('note effects profile each note and open its comparison', async ({ page }, 
   ).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('note-effects.png'), fullPage: true });
 
+  const comparisons: URL[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.pathname === '/api/compare') comparisons.push(url);
+  });
   await caffeine.getByRole('button', { name: /^Compare Caffeine on Time asleep: / }).click();
   await expect(page.getByRole('link', { name: 'Compare', exact: true })).toHaveAttribute(
     'aria-current',
@@ -84,6 +89,12 @@ test('note effects profile each note and open its comparison', async ({ page }, 
   await expect(cards.nth(1)).toContainText('All other nights (not Caffeine)');
   await expect(cards.nth(1).locator('dd').first()).toHaveText('17');
   await expect(compare.locator('.cohorts')).toBeFocused();
+  // Once the ranking above has loaded, the comparison that was asked for is still in sight.
+  await expect(cards.first()).toBeInViewport();
+  // One request, already with the outcome and the groups that were asked for.
+  expect(comparisons.map((url) => Object.fromEntries(url.searchParams))).toMatchObject([
+    { metric: 'asleep', groupBy: 'note', a: '{"notes":["caffeine"]}' },
+  ]);
 
   // Back to the effects with the keyboard: Enter opens the comparison on that outcome.
   await page.getByRole('link', { name: 'Effects', exact: true }).click();
@@ -104,5 +115,19 @@ test('note effects profile each note and open its comparison', async ({ page }, 
     'page',
   );
   await expect(table.getByRole('rowheader', { name: 'Caffeine' })).toBeFocused();
+  await expect(table.locator('tr.focused')).toHaveText(/Caffeine/);
+  // The note was shown once: coming back later shows the table as usual.
+  await page.getByRole('link', { name: 'Overview', exact: true }).click();
+  await page.getByRole('link', { name: 'Effects', exact: true }).click();
+  await expect(table.getByRole('rowheader', { name: 'Caffeine' })).toBeVisible();
+  await expect(table.locator('tr.focused')).toHaveCount(0);
+  // Compare keeps what was chosen there, and is not set again to the last cell opened.
+  await page.getByRole('link', { name: 'Compare', exact: true }).click();
+  await compare.getByRole('combobox', { name: 'Outcome', exact: true }).selectOption('quality');
+  await page.getByRole('link', { name: 'Overview', exact: true }).click();
+  await page.getByRole('link', { name: 'Compare', exact: true }).click();
+  await expect(compare.getByRole('combobox', { name: 'Outcome', exact: true })).toHaveValue(
+    'quality',
+  );
   expect(errors).toEqual([]);
 });

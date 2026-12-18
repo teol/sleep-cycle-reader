@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { untrack } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import * as api from '#lib/api';
   import { comparisonQuerySchema } from '#lib/contracts';
   import {
@@ -27,6 +27,7 @@
     refresh = 0,
     active,
     request = null,
+    onrequestapplied,
   }: {
     query: string;
     refresh?: number;
@@ -34,6 +35,8 @@
     active: boolean;
     /** Compares one note on one outcome; each new object applies again. */
     request?: ComparisonRequest | null;
+    /** The request is in place: it should not be applied again. */
+    onrequestapplied?: () => void;
   } = $props();
 
   const uid = $props.id();
@@ -62,6 +65,8 @@
   let cohortSection: HTMLElement;
   let cohortsOpen = $state(false);
   let minimumError = $state('');
+  /** Bring A and B into view once the comparison asked for has loaded, not before. */
+  let reveal = $state(false);
 
   let params = $derived(comparisonParams(query, { ...settings, a, b }));
   let requestKey = $derived(JSON.stringify([params, refresh, retry]));
@@ -72,6 +77,21 @@
   let groups = $derived(current ? sortComparisonGroups(current.groups, sort, direction) : []);
   // Difference bars share one scale, centered on zero.
   let widest = $derived(Math.max(1e-9, ...groups.map((group) => Math.abs(group.delta ?? 0))));
+
+  let applied: ComparisonRequest | null = null;
+  function applyRequest(next: ComparisonRequest) {
+    applied = next;
+    settings.groupBy = 'note';
+    settings.metric = next.metric;
+    compareGroup(next);
+    onrequestapplied?.();
+  }
+  // Before the first request: opening the panel with a request must ask for that comparison only.
+  untrack(() => request && applyRequest(request));
+  $effect(() => {
+    const next = request;
+    if (next && next !== applied) untrack(() => applyRequest(next));
+  });
 
   async function load(params: string, key: string, controller: AbortController) {
     try {
@@ -121,24 +141,23 @@
     input.value = String(settings.minNights);
   }
 
-  $effect(() => {
-    const next = request;
-    if (!next) return;
-    untrack(() => {
-      settings.groupBy = 'note';
-      settings.metric = next.metric;
-      compareGroup(next);
-    });
-  });
-
   function compareGroup(group: Pick<ComparisonGroup, 'label' | 'filter' | 'inverseFilter'>) {
     a = JSON.parse(JSON.stringify(group.filter));
     b = JSON.parse(JSON.stringify(group.inverseFilter));
     aLabel = group.label;
     bLabel = `All other nights (not ${group.label})`;
-    cohortSection?.focus({ preventScroll: true });
-    cohortSection?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    reveal = true;
   }
+
+  // The ranking above A and B is replaced while loading: scrolling earlier would lose them.
+  $effect(() => {
+    if (!reveal || !active || loading) return;
+    reveal = false;
+    void tick().then(() => {
+      cohortSection?.focus({ preventScroll: true });
+      cohortSection?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  });
 
   function clearCohorts() {
     a = {};
