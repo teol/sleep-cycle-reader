@@ -235,7 +235,7 @@
                 {@const openable = comparable(note)}
                 <tr class:focused={focus?.value === note.key}>
                   <th scope="row" tabindex="-1" bind:this={rows[note.key]}>
-                    <span class="label" title={note.label}>{note.label}</span>
+                    <span class="note-label" title={note.label}>{note.label}</span>
                     {#if !openable}<span class="too-long">Too long to open in Compare</span>{/if}
                   </th>
                   <td class="number">{note.count.toLocaleString('en-US')}</td>
@@ -447,7 +447,7 @@
   td.effect:last-child {
     padding-right: 0;
   }
-  .label {
+  .note-label {
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
