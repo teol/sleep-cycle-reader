@@ -63,8 +63,10 @@ export class LockedError extends Error {
 
 /** Some encrypted files were set aside, others not yet: the database cannot be opened. */
 export class UnfinishedStartOverError extends Error {
-  constructor() {
-    super('Starting again did not finish. Check that your disk is not full, then start again.');
+  constructor(
+    message = 'Starting again did not finish. Check that your disk is not full, then start again.',
+  ) {
+    super(message);
     this.name = 'UnfinishedStartOverError';
   }
 }
@@ -220,8 +222,8 @@ export class Vault {
     }
     try {
       this.#setAside();
-    } catch {
-      throw new UnfinishedStartOverError();
+    } catch (error) {
+      throw error instanceof UnfinishedStartOverError ? error : new UnfinishedStartOverError();
     }
     this.#encrypted = false;
     try {
@@ -234,18 +236,27 @@ export class Vault {
   /**
    * Moves every file of the encrypted database to the name chosen by `startOver`. The name is
    * written first, so that a move interrupted by an error or a crash is finished, not half done.
+   * Running it again after the move, when a power cut brought the name back, changes nothing.
    */
   #setAside() {
     if (!existsSync(this.#startingOver)) return;
     const name = readFileSync(this.#startingOver, 'utf8');
-    // Cut short while it was written, before any file moved.
-    if (!/^[^/\\]+-locked-[\d-]+\.sqlite$/.test(name)) return rmSync(this.#startingOver);
     const kept = join(dirname(this.#path), name);
-    // After a crash, the log may hold nights that the main file does not have yet.
-    for (const suffix of ['-wal', '-shm', ''])
-      if (existsSync(`${this.#path}${suffix}`))
-        renameSync(`${this.#path}${suffix}`, `${kept}${suffix}`);
-    syncFolder(this.#path);
+    // A name cut short was written before any file moved. The main file moves last: once it is
+    // set aside, the move is complete, and the files at the path belong to the new database.
+    if (/^[^/\\]+-locked-[\d-]+\.sqlite$/.test(name) && !existsSync(kept)) {
+      // After a crash, the log may hold nights that the main file does not have yet.
+      const moving = ['-wal', '-shm', ''].filter((suffix) => existsSync(`${this.#path}${suffix}`));
+      // Two versions of the same file cannot be told apart: keep both, and move nothing.
+      if (moving.some((suffix) => existsSync(`${kept}${suffix}`)))
+        throw new UnfinishedStartOverError(
+          `Starting again stopped: ${name} already has some of the files to set aside, and none was replaced.`,
+        );
+      for (const suffix of moving) renameSync(`${this.#path}${suffix}`, `${kept}${suffix}`);
+      syncFolder(this.#path);
+    }
     rmSync(this.#startingOver);
+    // Otherwise a power cut could bring the name back after the new database is created.
+    syncFolder(this.#path);
   }
 }

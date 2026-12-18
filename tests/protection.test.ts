@@ -306,6 +306,39 @@ describe('starting again after a crash or a failure', () => {
     expect(restored(directory, true)).toHaveLength(2);
   });
 
+  it('changes nothing when a power cut brings back the name of a finished move', async () => {
+    const { directory, path } = await crashed();
+    const first = await desktop(path);
+    await first.post('start-over');
+    await first.load('Imported after starting again');
+    await first.app.close();
+    const kept = readdirSync(directory).find((name) => /-locked-[\d-]+\.sqlite$/.test(name))!;
+    writeFileSync(`${path}.start-over`, kept);
+
+    const second = await desktop(path);
+    expect(await second.state()).toMatchObject({ encrypted: false, locked: false });
+    expect(await second.nights()).toEqual(['Imported after starting again']);
+    expect(existsSync(`${path}.start-over`)).toBe(false);
+    expect(restored(directory, true)).toHaveLength(2);
+  });
+
+  it('replaces no file set aside when both versions exist, and stays locked', async () => {
+    const { directory, path } = await crashed();
+    writeFileSync(`${path}.start-over`, 'sleep-locked-20240101-000000.sqlite');
+    const other = join(directory, 'sleep-locked-20240101-000000.sqlite-wal');
+    writeFileSync(other, MARKER);
+    const before = readdirSync(directory).sort();
+
+    const { post, state } = await desktop(path);
+    expect(await state()).toMatchObject({ encrypted: true, locked: true });
+    const stopped = await post('start-over');
+    expect(stopped.statusCode).toBe(500);
+    expect(stopped.json().error).toContain('none was replaced');
+    expect((await post('unlock', { password: PASSWORD })).statusCode).toBe(500);
+    expect(readdirSync(directory).sort()).toEqual(before);
+    expect(readFileSync(other, 'utf8')).toBe(MARKER);
+  });
+
   it('refuses to unlock a database file that has disappeared', async () => {
     const { path } = databasePath();
     const vault = new Vault(path, true);
