@@ -90,6 +90,22 @@ const betterWhen: Record<NoteEffectMetric, 'higher' | 'lower'> = {
   snoring: 'lower',
 };
 
+const verdicts = { better: 'Better', worse: 'Worse', unclear: 'No clear effect' };
+
+/** What a cell of the note effects says under its difference. */
+export function effectVerdict(
+  metric: NoteEffectMetric,
+  effect: MetricEffect,
+  baselineCount: number,
+): string {
+  if (effect.delta === null) {
+    if (!effect.measuredCount) return 'Not recorded';
+    return baselineCount ? 'Not recorded on other nights' : 'No other nights';
+  }
+  const text = verdicts[effectTone(metric, effect.effect)];
+  return effect.lowSample ? `${text} · low sample` : text;
+}
+
 export function effectTone(
   metric: NoteEffectMetric,
   effect: EffectDirection,

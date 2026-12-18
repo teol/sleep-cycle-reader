@@ -4,6 +4,7 @@ import {
   comparisonInterval,
   comparisonParams,
   effectTone,
+  effectVerdict,
   noteEffectsParams,
   comparisonValue,
   optionsParams,
@@ -11,7 +12,7 @@ import {
   type ComparisonSettings,
 } from '../src/lib/comparison-format.js';
 import { comparisonQuerySchema, noteEffectsQuerySchema } from '../src/lib/contracts.js';
-import type { ComparisonGroup, ComparisonMetric } from '../src/lib/filters.js';
+import type { ComparisonGroup, ComparisonMetric, MetricEffect } from '../src/lib/filters.js';
 
 const settings: ComparisonSettings = {
   groupBy: 'note',
@@ -232,5 +233,36 @@ describe('note effects', () => {
     expect(comparisonInterval('onset', { low: -60, high: 1414.8 })).toBe('−1 to +23.58 min');
     expect(comparisonInterval('asleep', { low: 0, high: 0 })).toBe('0 to 0 min');
     expect(comparisonInterval('snoring', null)).toBe('Not available');
+  });
+
+  it('says why a difference is missing', () => {
+    const stats = { count: 6, measuredCount: 6, mean: 80, median: 80 };
+    const effect = (values: Partial<MetricEffect>): MetricEffect => ({
+      ...stats,
+      baseline: stats,
+      delta: 2,
+      interval: { low: 1, high: 3 },
+      effect: 'higher',
+      lowSample: false,
+      ...values,
+    });
+    expect(effectVerdict('quality', effect({}), 6)).toBe('Better');
+    expect(effectVerdict('onset', effect({ lowSample: true }), 6)).toBe('Worse · low sample');
+    const missing = { delta: null, interval: null, effect: 'unclear' } as const;
+    expect(effectVerdict('regularity', effect({ ...missing, measuredCount: 0 }), 6)).toBe(
+      'Not recorded',
+    );
+    expect(
+      effectVerdict(
+        'quality',
+        effect({ ...missing, baseline: { ...stats, count: 0, measuredCount: 0 } }),
+        0,
+      ),
+    ).toBe('No other nights');
+    // Other nights exist, but none of them recorded this outcome.
+    const unrecorded = { ...stats, measuredCount: 0, mean: null, median: null };
+    expect(effectVerdict('regularity', effect({ ...missing, baseline: unrecorded }), 6)).toBe(
+      'Not recorded on other nights',
+    );
   });
 });

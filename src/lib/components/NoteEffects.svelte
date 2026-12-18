@@ -13,6 +13,7 @@
     comparisonDelta,
     comparisonInterval,
     effectTone,
+    effectVerdict,
     noteEffectsParams,
   } from '#lib/comparison-format';
 
@@ -34,7 +35,6 @@
   } = $props();
 
   const uid = $props.id();
-  const verdicts = { better: 'Better', worse: 'Worse', unclear: 'No clear effect' };
   let minNights = $state(5);
   let minimumError = $state('');
   let response = $state<NoteEffectsResponse | null>(null);
@@ -115,11 +115,8 @@
     input.value = String(minNights);
   }
 
-  function verdict(metric: NoteEffectMetric, effect: MetricEffect): string {
-    if (effect.delta === null) return effect.measuredCount ? 'No other nights' : 'Not recorded';
-    const text = verdicts[effectTone(metric, effect.effect)];
-    return effect.lowSample ? `${text} · low sample` : text;
-  }
+  const verdict = (note: NoteEffect, metric: NoteEffectMetric) =>
+    effectVerdict(metric, note.effects[metric], note.baselineCount);
 
   function describe(note: NoteEffect, metric: NoteEffectMetric): string {
     const effect = note.effects[metric];
@@ -127,7 +124,7 @@
       effect.interval === null
         ? ''
         : `, 95% interval ${comparisonInterval(metric, effect.interval)}`;
-    return `Compare ${note.label} on ${numericMetrics[metric].label}: ${comparisonDelta(metric, effect.delta)}, ${verdict(metric, effect)}${interval}`;
+    return `Compare ${note.label} on ${numericMetrics[metric].label}: ${comparisonDelta(metric, effect.delta)}, ${verdict(note, metric)}${interval}`;
   }
 </script>
 
@@ -231,7 +228,7 @@
                           : undefined}
                         onclick={() => onopen(note, metric)}
                         ><span class="amount">{comparisonDelta(metric, effect.delta)}</span><span
-                          class="verdict">{verdict(metric, effect)}</span
+                          class="verdict">{verdict(note, metric)}</span
                         ></button
                       >
                     </td>
