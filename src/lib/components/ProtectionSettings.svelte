@@ -24,6 +24,7 @@
   let error = $state('');
   let notice = $state('');
   let autoLock = $state(autoLockMinutes());
+  let autoLockKept = $state(true);
   let form = $state<HTMLFormElement>();
 
   const message = (cause: unknown) =>
@@ -59,6 +60,8 @@
         : chosen === 'change'
           ? api.protect('change', { password: current, newPassword: next })
           : api.protect('disable', { password: current }));
+      // Done, but the database could not be opened again: nothing loaded may stay on the page.
+      if (protection.supported && protection.locked) return location.reload();
       if (chosen === 'disable') {
         autoLock = 0;
         setAutoLockMinutes(0);
@@ -174,12 +177,21 @@
       </div>
       <label class="auto">
         Lock when the application is not used
-        <select class="control" bind:value={autoLock} onchange={() => setAutoLockMinutes(autoLock)}>
+        <select
+          class="control"
+          bind:value={autoLock}
+          onchange={() => (autoLockKept = setAutoLockMinutes(autoLock))}
+        >
           {#each autoLockChoices as minutes (minutes)}
             <option value={minutes}>{minutes ? `After ${minutes} minutes` : 'Never'}</option>
           {/each}
         </select>
       </label>
+      {#if !autoLockKept}
+        <p class="hint" role="status">
+          This choice applies until the application closes: it could not be saved.
+        </p>
+      {/if}
     {:else}
       <div class="row">
         <p class="hint">

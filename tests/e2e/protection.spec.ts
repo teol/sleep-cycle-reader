@@ -174,5 +174,56 @@ test('locking by hand or after inactivity removes the nights from the page', asy
   await expect(page.locator('.results-status')).toBeVisible();
   await page.clock.runFor('01:30');
   await expect(password).toBeVisible();
-  expect(actions.map(({ action }) => action)).toEqual(['lock', 'unlock', 'lock']);
+
+  // A long wait on the lock screen does not count against the next session.
+  await page.clock.runFor('06:00');
+  await password.fill(PASSWORD);
+  await password.press('Enter');
+  await expect(page.locator('.results-status')).toHaveText('35 nights');
+  await page.clock.runFor('00:30');
+  await expect(page.locator('.results-status')).toHaveText('35 nights');
+  expect(actions.map(({ action }) => action)).toEqual(['lock', 'unlock', 'lock', 'unlock']);
+});
+
+test('a delay that cannot be saved still applies to this window', async ({ page }) => {
+  await page.addInitScript(() => {
+    Storage.prototype.setItem = () => {
+      throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+    };
+  });
+  await page.clock.install();
+  await desktopProtection(page, { encrypted: true });
+  await page.goto('/');
+  await importSamples(page);
+  const settings = await openSettings(page);
+  await settings
+    .getByLabel('Lock when the application is not used')
+    .selectOption({ label: 'After 5 minutes' });
+  await expect(settings.getByRole('status')).toHaveText(
+    'This choice applies until the application closes: it could not be saved.',
+  );
+  await page.keyboard.press('Escape');
+  await page.clock.runFor('06:00');
+  await expect(page.getByRole('textbox', { name: 'Password', exact: true })).toBeVisible();
+  await expect(page.locator('.results-status')).toHaveCount(0);
+});
+
+test('a change that leaves the data locked removes the nights from the page', async ({ page }) => {
+  const { state } = await desktopProtection(page);
+  // Encrypted, but the new file could not be opened again.
+  await page.route('**/api/protection/enable', (route) => {
+    Object.assign(state, { encrypted: true, locked: true });
+    return route.fulfill({ json: state });
+  });
+  await page.goto('/');
+  await importSamples(page);
+  await expect(page.locator('.results-status')).toHaveText('35 nights');
+  const settings = await openSettings(page);
+  await settings.getByRole('button', { name: 'Set a password…' }).click();
+  await settings.getByLabel('New password', { exact: true }).fill(PASSWORD);
+  await settings.getByLabel('Repeat the new password').fill(PASSWORD);
+  await settings.getByRole('button', { name: 'Encrypt my data' }).click();
+  await expect(page.getByRole('textbox', { name: 'Password', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Settings' })).toBeHidden();
+  await expect(page.locator('.results-status')).toHaveCount(0);
 });
