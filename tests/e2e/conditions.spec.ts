@@ -24,6 +24,11 @@ test('themes, advanced filters, condition rankings and independent cohorts', asy
   const theme = page.getByRole('radiogroup', { name: 'Color theme' });
   await expect(theme.getByRole('radio')).toHaveCount(2);
   await expect(theme.getByRole('radio', { name: 'Dark' })).toBeChecked();
+  // Both names remain accessible without taking up space beside the icons.
+  for (const name of ['Light', 'Dark']) {
+    const label = theme.getByText(name, { exact: true });
+    expect((await label.boundingBox())?.width).toBeLessThanOrEqual(1);
+  }
   await page.emulateMedia({ colorScheme: 'light' });
   await expect(theme.getByRole('radio', { name: 'Light' })).toBeChecked();
   // Choosing the theme already on screen is a choice too: it stops following the system.

@@ -35,9 +35,6 @@ updates:
           - vite
           - vitest
           - '@vitest/*'
-          - tailwindcss
-          - '@tailwindcss/*'
-          - daisyui
       types-and-tooling:
         applies-to: version-updates
         patterns:

@@ -19,7 +19,7 @@ flowchart LR
 | Layer    | Technology and responsibility                                                                                  |
 | -------- | -------------------------------------------------------------------------------------------------------------- |
 | Renderer | Svelte 5, SvelteKit 3 with `adapter-static` in SPA mode; Vite 8 and TypeScript 6.                              |
-| UI       | Tailwind CSS 4, DaisyUI 5, and local Lucide icons; charts and night details run in the browser.                |
+| UI       | Scoped Svelte styles, shared CSS and local Lucide icons; charts and night details run in the browser.          |
 | Service  | Fastify 5 provides the HTTP API and serves static assets in production.                                        |
 | Storage  | Drizzle ORM over SQLite via `better-sqlite3-multiple-ciphers`, owned by the backend process.                   |
 | Desktop  | Electron hosts the same service in its main process and packages it with electron-builder.                     |

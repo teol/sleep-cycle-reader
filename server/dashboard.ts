@@ -64,8 +64,10 @@ export function dashboard(db: SleepDatabase, query: DashboardQuery): DashboardRe
   const trend = filtered.map(
     (night) => Object.fromEntries(trendFields.map((key) => [key, night[key]])) as TrendPoint,
   );
+  const byDay = weekdayLabels.map((): SleepNight[] => []);
+  for (const night of filtered) byDay[weekday(night)]!.push(night);
   const weekdays = weekdayLabels.map((label, day) => {
-    const group = filtered.filter((night) => weekday(night) === day);
+    const group = byDay[day]!;
     return {
       day,
       label,

@@ -299,6 +299,11 @@ describe('condition filtering', () => {
       { value: 'cloudy', label: 'Cloudy', count: 1 },
       { value: 'rain', label: 'Rain', count: 2 },
     ]);
+    expect(full.excluded).toEqual({
+      notes: full.notes,
+      cities: full.cities,
+      weather: full.weather,
+    });
     expect(full.weekdays).toEqual([1, 1, 1, 1, 1, 1, 1]);
     expect(full.snoring).toEqual({ yes: 3, no: 4 });
     expect(full.matching).toBe(7);
@@ -311,6 +316,23 @@ describe('condition filtering', () => {
 
   const counted = (choices: FilterOptions['notes']) =>
     Object.fromEntries(choices.map(({ value, count }) => [value, count]));
+
+  it('keeps global labels for both lists when the first spelling is outside the date range', async () => {
+    const instance = await setup();
+    const scope = { from: '2024-01-09', to: '2024-01-09' };
+    const choices = await options(instance, {}, scope);
+    expect(choices.notes).toEqual([
+      { value: 'coffee', label: 'Coffee', count: 1 },
+      { value: 'evening walk', label: 'Evening Walk', count: 1 },
+    ]);
+    expect(choices.cities).toEqual([{ value: 'new york', label: 'New York', count: 1 }]);
+    expect(choices.weather).toEqual([{ value: 'clear sky', label: 'Clear Sky', count: 1 }]);
+    expect(choices.excluded).toEqual({
+      notes: choices.notes,
+      cities: choices.cities,
+      weather: choices.weather,
+    });
+  });
 
   it('only offers choices left by the date range, quality and search', async () => {
     const instance = await setup();
@@ -495,6 +517,16 @@ describe('condition filtering', () => {
 });
 
 describe('comparison API', () => {
+  it.each([
+    ['note', 'coffee', 'coffee'],
+    ['city', 'new york', 'NEW YORK'],
+    ['weather', 'clear sky', 'clear sky'],
+  ])('uses the first %s spelling in the comparison period', async (groupBy, key, label) => {
+    const instance = await setup();
+    const result = await compare(instance, { groupBy, from: '2024-01-09' });
+    expect(result.groups.find((group) => group.key === key)).toMatchObject({ label });
+  });
+
   it('returns explicit disjoint complements for overlapping tags and round-trippable filters', async () => {
     const instance = await setup();
     const result = await compare(instance);

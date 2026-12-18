@@ -127,6 +127,32 @@ describe('dashboard API', () => {
     expect(result.pagination).toEqual({ page: 2, pageSize: 1, total: 3, pages: 3 });
   });
 
+  it('averages all matching Mondays across pages and leaves empty weekdays unmeasured', async () => {
+    const instance = await app();
+    await load(instance, [
+      ...rows,
+      {
+        'Went to bed': '2024-01-14 22:00:00',
+        'Woke up': '2024-01-15 07:00:00',
+        'Sleep Quality': '70%',
+        'Time asleep (seconds)': '25200',
+      },
+    ]);
+    const result = await dashboard(instance, '?minQuality=70&pageSize=1');
+    expect(result.weekdays[0]).toEqual({
+      day: 0,
+      label: 'Mon',
+      count: 2,
+      averageAsleep: 27000,
+      averageQuality: 75,
+    });
+    expect(result.weekdays[6]).toMatchObject({
+      count: 0,
+      averageAsleep: null,
+      averageQuality: null,
+    });
+  });
+
   it('applies inclusive dates/min quality/search, clamps pages, and keeps the dataset range global', async () => {
     const instance = await app();
     await load(instance, rows);

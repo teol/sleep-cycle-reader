@@ -8,8 +8,8 @@ import type {
   SleepFilters,
 } from '../src/lib/filters.js';
 import {
+  facetOptions,
   filterNights,
-  filterOptions,
   matchesFilters,
   metricValue,
   weekdayLabels,
@@ -66,22 +66,19 @@ export function groupDefinitions(rows: SleepNight[], groupBy: GroupKey): GroupDe
         weekdays: weekdayLabels.map((_, index) => index).filter((index) => index !== day),
       },
     }));
-  const options = filterOptions(rows);
+
   const fields = {
     note: {
-      options: options.notes,
       include: 'notes',
       exclude: 'excludedNotes',
       presence: 'notesPresence',
     },
     city: {
-      options: options.cities,
       include: 'cities',
       exclude: 'excludedCities',
       presence: 'cityPresence',
     },
     weather: {
-      options: options.weather,
       include: 'weather',
       exclude: 'excludedWeather',
       presence: 'weatherPresence',
@@ -89,7 +86,7 @@ export function groupDefinitions(rows: SleepNight[], groupBy: GroupKey): GroupDe
   } as const;
   const field = fields[groupBy];
   return [
-    ...field.options.map(({ value, label }) => ({
+    ...facetOptions(rows, groupBy === 'note' ? 'notes' : groupBy).map(({ value, label }) => ({
       key: value,
       label,
       filter: { [field.include]: [value] } as SleepFilters,
