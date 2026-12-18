@@ -107,6 +107,7 @@ export function matchesFilters(night: SleepNight, filters: SleepFilters): boolea
 
 export function filterNights(rows: SleepNight[], query: DashboardQuery): SleepNight[] {
   const search = query.search.toLowerCase();
+  const advanced = Object.keys(query.conditions).length !== 0;
   return rows.filter(
     (night) =>
       night.quality >= query.minQuality &&
@@ -115,11 +116,14 @@ export function filterNights(rows: SleepNight[], query: DashboardQuery): SleepNi
       (!search ||
         night.notes.toLowerCase().includes(search) ||
         (night.city ?? '').toLowerCase().includes(search)) &&
-      matchesFilters(night, query.conditions),
+      (!advanced || matchesFilters(night, query.conditions)),
   );
 }
 
-function facetOptions(rows: SleepNight[], field: 'notes' | 'city' | 'weather'): FacetOption[] {
+export function facetOptions(
+  rows: SleepNight[],
+  field: 'notes' | 'city' | 'weather',
+): FacetOption[] {
   const options = new Map<string, FacetOption>();
   for (const night of rows) {
     const raw = night[field] ?? '';
@@ -150,10 +154,15 @@ export function filterOptions(
   const without = (...rules: Array<keyof SleepFilters>) => {
     const others = { ...draft };
     for (const rule of rules) delete others[rule];
+    if (!Object.keys(others).length) return rows;
     return rows.filter((night) => matchesFilters(night, others));
   };
   const choices = (nights: SleepNight[], field: 'notes' | 'city' | 'weather', used?: string[]) => {
-    const counts = new Map(facetOptions(nights, field).map(({ value, count }) => [value, count]));
+    const options = facetOptions(nights, field);
+    // With every night in its original order, the labels and counts are already complete.
+    if (nights.length === all.length && nights.every((night, i) => night === all[i]))
+      return options;
+    const counts = new Map(options.map(({ value, count }) => [value, count]));
     const kept = new Set(used?.map(normalizeCondition));
     return facetOptions(all, field)
       .map((option) => ({ ...option, count: counts.get(option.value) ?? 0 }))
@@ -172,15 +181,21 @@ export function filterOptions(
   for (const night of without('weekdays')) weekdays[weekday(night)]! += 1;
   const snoring = { yes: 0, no: 0 };
   for (const night of without('snoring')) snoring[night.didSnore ? 'yes' : 'no'] += 1;
-  return {
+  const available = {
     notes: included('notes'),
     cities: included('cities'),
     weather: included('weather'),
-    excluded: {
-      notes: excluded('notes'),
-      cities: excluded('cities'),
-      weather: excluded('weather'),
-    },
+  };
+  return {
+    ...available,
+    excluded:
+      Object.keys(draft).length === 0
+        ? available
+        : {
+            notes: excluded('notes'),
+            cities: excluded('cities'),
+            weather: excluded('weather'),
+          },
     weekdays,
     snoring,
     matching: without().length,
