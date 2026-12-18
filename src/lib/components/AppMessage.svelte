@@ -40,7 +40,7 @@
   .message > :global(svg) {
     flex: none;
   }
-  .message :global(button) {
+  .message :global(:is(button, button:hover)) {
     color: inherit;
     background: none;
   }

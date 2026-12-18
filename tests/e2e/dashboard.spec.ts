@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import type { DashboardResponse } from '../../src/lib/contracts.js';
 import { browserCsv } from '../fixtures/browser.js';
 import { csv } from '../fixtures/synthetic.js';
 
@@ -212,4 +213,30 @@ test('import, explore, filter, sort and inspect nights on a local production bui
   await expect(page.getByText('0 nights imported. 35 already present')).toBeVisible();
   expect(remoteRequests).toEqual([]);
   expect(errors).toEqual([]);
+});
+
+test('importing the same file again refreshes the journal and re-anchors relative dates', async ({
+  page,
+}) => {
+  await page.goto('/');
+  const chooser = page.getByLabel('Choose a Sleep Cycle CSV export');
+  const file = { name: 'synthetic.csv', mimeType: 'text/csv', buffer: Buffer.from(browserCsv) };
+  await chooser.setInputFiles(file);
+  await page.getByRole('button', { name: 'Dismiss import confirmation' }).click();
+  await page.getByRole('link', { name: 'Journal', exact: true }).click();
+  await page.getByRole('button', { name: 'Last 30 days' }).click();
+  await expect(page.getByLabel('To wake date')).toHaveValue('2024-02-04');
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(page.locator('.page-number')).toHaveText('2 / 2');
+
+  // Simulate a later wake date without adding a record to the shared test database.
+  await page.route('**/api/dashboard**', async (route) => {
+    const body = (await (await route.fetch()).json()) as DashboardResponse;
+    body.dataset.lastDate = '2024-02-05';
+    await route.fulfill({ json: body });
+  });
+  await chooser.setInputFiles(file);
+  await expect(page.getByLabel('From wake date')).toHaveValue('2024-01-07');
+  await expect(page.getByLabel('To wake date')).toHaveValue('2024-02-05');
+  await expect(page.locator('.page-number')).toHaveText('1 / 2');
 });
