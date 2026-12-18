@@ -3,6 +3,7 @@
   import { clock, dateLabel, dayLabel, duration, numberLabel } from '#lib/format';
   import {
     clockLabel,
+    nearestBar,
     nightSpan,
     qualityBand,
     skyWindow,
@@ -85,39 +86,31 @@
   });
   let ticks = $derived(timeTicks(first, last, Math.max(2, Math.floor((right - left) / 92))));
 
-  let active = $derived(
-    nights.find((night) => night.id === hovered) ?? nights.find((night) => night.id === openId),
+  const bars = $derived(
+    nights.map((night) => ({
+      id: night.id,
+      quality: night.quality,
+      x: x(night.time),
+      ...bar(night.span),
+    })),
   );
-  let activeIndex = $derived.by(() => {
-    const index = active ? nights.indexOf(active) : nights.findIndex((night) => night.id === place);
-    return index < 0 ? nights.length - 1 : index;
-  });
+  const positions = $derived(new Map(nights.map((night, index) => [night.id, index])));
+  const position = (id: string | null) => (id === null ? undefined : positions.get(id));
+  const hoveredIndex = $derived(position(hovered));
+  const highlighted = $derived(hoveredIndex ?? position(openId));
+  const active = $derived(highlighted === undefined ? undefined : nights[highlighted]);
+  const activeIndex = $derived(highlighted ?? position(place) ?? nights.length - 1);
   $effect(() => {
     if (openId) place = openId;
   });
-  let tip = $derived(nights.find((night) => night.id === hovered));
+  const tip = $derived(hoveredIndex === undefined ? undefined : nights[hoveredIndex]);
   let tipOnLeft = $derived(tip ? x(tip.time) > width - 260 : false);
 
   function nearest(event: PointerEvent | MouseEvent): string | null {
     const box = (event.currentTarget as HTMLElement).getBoundingClientRect();
     const targetX = event.clientX - box.left + left;
     const targetY = event.clientY - box.top + top;
-    let best: string | null = null;
-    let across = Infinity;
-    let along = Infinity;
-    for (const night of nights) {
-      const dx = Math.abs(x(night.time) - targetX);
-      if (dx > across) continue;
-      // Sessions with the same wake date share a column: the bar under the pointer wins.
-      const shape = bar(night.span);
-      const dy = Math.max(shape.y - targetY, targetY - shape.y - shape.height, 0);
-      if (dx < across || dy <= along) {
-        best = night.id;
-        across = dx;
-        along = dy;
-      }
-    }
-    return best;
+    return nearestBar(bars, targetX, targetY);
   }
 
   function keydown(event: KeyboardEvent) {
@@ -195,11 +188,10 @@
       class:dimmed={!!active}
       onanimationend={() => (arriving = false)}
     >
-      {#each nights as night (night.id)}
-        {@const shape = bar(night.span)}
+      {#each bars as shape (shape.id)}
         <rect
-          class={qualityBand(night.quality)}
-          x={x(night.time) - barWidth / 2}
+          class={qualityBand(shape.quality)}
+          x={shape.x - barWidth / 2}
           y={shape.y}
           width={barWidth}
           height={shape.height}

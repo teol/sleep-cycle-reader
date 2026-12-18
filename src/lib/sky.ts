@@ -9,6 +9,45 @@ export interface NightSpan {
   end: number;
 }
 
+interface NightBar {
+  id: string;
+  x: number;
+  y: number;
+  height: number;
+}
+
+/** Bars follow wake-date order. Several sessions can share the same horizontal center. */
+export function nearestBar(bars: readonly NightBar[], x: number, y: number): string | null {
+  // Find the first column at or to the right of the pointer.
+  let low = 0;
+  let high = bars.length;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (bars[mid].x < x) low = mid + 1;
+    else high = mid;
+  }
+
+  // Include all sessions in the closest column, or both columns at an exact midpoint.
+  const distance = (i: number) => Math.abs(bars[i].x - x);
+  const closest = Math.min(
+    low > 0 ? distance(low - 1) : Infinity,
+    low < bars.length ? distance(low) : Infinity,
+  );
+  while (low > 0 && distance(low - 1) === closest) low--;
+  let best: string | null = null;
+  let vertical = Infinity;
+  for (let i = low; i < bars.length && distance(i) === closest; i++) {
+    const bar = bars[i];
+    const dy = Math.max(bar.y - y, y - bar.y - bar.height, 0);
+    // On a complete tie the last drawn bar is on top.
+    if (dy <= vertical) {
+      best = bar.id;
+      vertical = dy;
+    }
+  }
+  return best;
+}
+
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
 
