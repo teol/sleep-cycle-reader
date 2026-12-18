@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Route } from '@playwright/test';
 import type { DashboardResponse } from '../../src/lib/contracts.js';
 import { browserCsv } from '../fixtures/browser.js';
 
@@ -61,10 +61,46 @@ test('hidden Compare sends no request and catches up when shown again', async ({
   // Coming back without any change needs no new answer.
   requests.length = 0;
   await openView(page, 'Journal');
+  await page.getByRole('button', { name: 'Quality', exact: true }).click();
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(page.getByRole('button', { name: 'Previous page' })).toBeEnabled();
   await openView(page, 'Compare');
   await expect(page.locator('.results')).toContainText('of 28 nights in view');
   await page.waitForTimeout(400);
   expect(requests).toEqual([]);
+});
+
+test('Effects cancels a hidden request, retries a failure and reuses a successful result', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await importSamples(page);
+  let pending: Route;
+  let requests = 0;
+  await page.route('**/api/note-effects**', (route) => {
+    requests++;
+    if (requests === 1) {
+      pending = route;
+      return;
+    }
+    if (requests === 2) return route.fulfill({ status: 500, json: { error: 'Temporary failure' } });
+    return route.continue();
+  });
+  await openView(page, 'Effects');
+  await expect.poll(() => requests).toBe(1);
+  await openView(page, 'Journal');
+  await pending!.fulfill({ status: 500, json: { error: 'Stale failure' } });
+  await openView(page, 'Effects');
+  await expect(page.getByRole('alert')).toContainText('Temporary failure');
+  await page.getByRole('button', { name: 'Try again' }).click();
+  const heading = page.getByRole('heading', { name: 'Difference with the other nights' });
+  await expect(heading).toBeVisible();
+  await openView(page, 'Journal');
+  await page.getByRole('button', { name: 'Next page' }).click();
+  await expect(page.getByRole('button', { name: 'Previous page' })).toBeEnabled();
+  await openView(page, 'Effects');
+  await expect(heading).toBeVisible();
+  expect(requests).toBe(3);
 });
 
 test('choices that could not be counted again are withdrawn, except selected ones', async ({
