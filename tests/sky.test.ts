@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   clockLabel,
+  nearestBar,
   nightSpan,
   qualityBand,
   rollingMean,
@@ -10,6 +11,31 @@ import {
 } from '../src/lib/sky.js';
 
 const noon = (date: string) => Date.parse(`${date}T12:00:00Z`);
+
+describe('night chart pointer selection', () => {
+  const bars = [
+    { id: 'early', x: 10, y: 10, height: 20 },
+    { id: 'nap', x: 10, y: 40, height: 5 },
+    { id: 'later', x: 50, y: 30, height: 20 },
+    { id: 'last', x: 70, y: 20, height: 20 },
+  ];
+
+  it('handles empty charts, outside edges and gaps in wake dates', () => {
+    expect(nearestBar([], 0, 0)).toBeNull();
+    expect(nearestBar(bars, -10, 43)).toBe('nap');
+    expect(nearestBar(bars, 100, 50)).toBe('last');
+    expect(nearestBar(bars, 29, 48)).toBe('nap');
+    expect(nearestBar(bars, 31, 10)).toBe('later');
+  });
+
+  it('checks both columns at a midpoint and prefers the last drawn bar on a complete tie', () => {
+    expect(nearestBar(bars, 30, 11)).toBe('early');
+    expect(nearestBar(bars, 30, 49)).toBe('later');
+    expect(nearestBar(bars, 30, 42)).toBe('later');
+    expect(nearestBar(bars, 10, 35)).toBe('nap');
+    expect(nearestBar(bars, 10, 30)).toBe('early');
+  });
+});
 
 describe('night chart geometry', () => {
   it('keeps a night that crosses midnight in one span', () => {

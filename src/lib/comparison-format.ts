@@ -20,11 +20,16 @@ export interface ComparisonSettings {
 
 const scopeKeys = ['from', 'to', 'minQuality', 'search', 'conditions'];
 
-/** Keep only the dashboard scope: journal paging and sorting must not trigger a new comparison. */
-export function comparisonParams(query: string, settings: ComparisonSettings): string {
+/** Journal paging and sorting never change the scope of an analysis or filter count. */
+function scopeParams(query: string): URLSearchParams {
   const params = new URLSearchParams();
   for (const [key, value] of new URLSearchParams(query))
     if (scopeKeys.includes(key)) params.set(key, value);
+  return params;
+}
+
+export function comparisonParams(query: string, settings: ComparisonSettings): string {
+  const params = scopeParams(query);
   params.set('groupBy', settings.groupBy);
   params.set('metric', settings.metric);
   params.set('minNights', String(settings.minNights));
@@ -34,18 +39,15 @@ export function comparisonParams(query: string, settings: ComparisonSettings): s
 }
 
 export function noteEffectsParams(query: string, minNights: number): string {
-  const params = new URLSearchParams();
-  for (const [key, value] of new URLSearchParams(query))
-    if (scopeKeys.includes(key)) params.set(key, value);
+  const params = scopeParams(query);
   params.set('minNights', String(minNights));
   return params.toString();
 }
 
 /** `standalone` drafts replace the applied conditions; cohort drafts narrow them further. */
 export function optionsParams(query: string, draft: SleepFilters, standalone: boolean): string {
-  const params = new URLSearchParams();
-  for (const [key, value] of new URLSearchParams(query))
-    if (scopeKeys.includes(key) && !(standalone && key === 'conditions')) params.set(key, value);
+  const params = scopeParams(query);
+  if (standalone) params.delete('conditions');
   params.set('draft', JSON.stringify(draft));
   return params.toString();
 }

@@ -48,11 +48,63 @@ test('settings explain that the web server does not encrypt', async ({ page }) =
   await expect(settings.getByRole('button', { name: 'Set a password…' })).toHaveCount(0);
 });
 
+async function expectIgnoredDrop(page: Page) {
+  const transfer = await page.evaluateHandle(() => {
+    const data = new DataTransfer();
+    data.items.add(new File(['pending'], 'pending.csv', { type: 'text/csv' }));
+    return data;
+  });
+  for (const type of ['dragover', 'drop']) {
+    const prevented = await page.evaluate(
+      ({ type, transfer }) => {
+        const event = new DragEvent(type, { cancelable: true, dataTransfer: transfer });
+        window.dispatchEvent(event);
+        return event.defaultPrevented;
+      },
+      { type, transfer },
+    );
+    expect(prevented).toBe(true);
+    await expect(page.getByText('Drop to import your nights')).toHaveCount(0);
+  }
+}
+
+test('a file dropped before the first dashboard response never reaches a locked database', async ({
+  page,
+}) => {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  const locked = { status: 423, json: { error: 'Your sleep data is locked.' } };
+  await page.route('**/api/dashboard**', async (route) => {
+    await promise;
+    await route.fulfill(locked);
+  });
+  let uploads = 0;
+  await page.route('**/api/import', (route) => {
+    uploads++;
+    return route.fulfill(locked);
+  });
+  await page.goto('/');
+  await expect(page.getByText('Opening your nights…')).toBeVisible();
+  await expectIgnoredDrop(page);
+  await expect(page.getByLabel('Choose a Sleep Cycle CSV export')).toHaveCount(0);
+  resolve();
+  await expect(page.getByRole('heading', { name: 'Your nights are locked.' })).toBeVisible();
+  expect(uploads).toBe(0);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Choose another file' })).toHaveCount(0);
+});
+
 test('a locked application shows nothing but the password', async ({ page }, testInfo) => {
   const { actions } = await desktopProtection(page, { encrypted: true, locked: true });
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Your nights are locked.' })).toBeVisible();
   await expect(page.getByRole('navigation', { name: 'Views' })).toHaveCount(0);
+  const chooser = page.getByLabel('Choose a Sleep Cycle CSV export');
+  await expect(chooser).toHaveCount(0);
+  const uploads: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().endsWith('/api/import')) uploads.push(request.url());
+  });
+  await expectIgnoredDrop(page);
   const password = page.getByRole('textbox', { name: 'Password', exact: true });
   await expect(password).toBeFocused();
   await page.screenshot({ path: testInfo.outputPath('locked.png') });
@@ -72,6 +124,8 @@ test('a locked application shows nothing but the password', async ({ page }, tes
   await password.fill(PASSWORD);
   await page.getByRole('button', { name: 'Unlock' }).click();
   await expect(password).toHaveCount(0);
+  await expect(chooser).toBeEnabled();
+  expect(uploads).toEqual([]);
   expect(actions.map(({ action }) => action)).toEqual(['unlock', 'unlock']);
 });
 
@@ -86,6 +140,7 @@ test('a failure after unlocking can be retried', async ({ page }) => {
   );
   await password.press('Enter');
   await expect(page.getByRole('alert')).toContainText('Synthetic failure.');
+  await expect(page.getByLabel('Choose a Sleep Cycle CSV export')).toHaveCount(0);
   await page.unroute(failing);
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByRole('alert')).toHaveCount(0);

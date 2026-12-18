@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { tick, untrack } from 'svelte';
+  import { tick } from 'svelte';
+  import { createViewRequest } from '../view-request.svelte.js';
   import * as api from '#lib/api';
   import { noteEffectsQuerySchema } from '#lib/contracts';
   import {
@@ -7,7 +8,6 @@
     type MetricEffect,
     type NoteEffect,
     type NoteEffectMetric,
-    type NoteEffectsResponse,
   } from '#lib/filters';
   import {
     comparable,
@@ -38,17 +38,21 @@
   const uid = $props.id();
   let minNights = $state(5);
   let minimumError = $state('');
-  let response = $state<NoteEffectsResponse | null>(null);
-  let responseKey = $state('');
-  let error = $state('');
-  let errorKey = $state('');
-  let retry = $state(0);
 
-  let params = $derived(noteEffectsParams(query, minNights));
-  let requestKey = $derived(JSON.stringify([params, refresh, retry]));
-  let current = $derived(responseKey === requestKey ? response : null);
-  let currentError = $derived(errorKey === requestKey ? error : '');
-  let loading = $derived(!current && !currentError);
+  const results = createViewRequest({
+    active: () => active,
+    refresh: () => refresh,
+    params: () => noteEffectsParams(query, minNights),
+    load: api.noteEffects,
+    fallback: 'Could not load note effects. Please try again.',
+    validate(params) {
+      const parsed = noteEffectsQuerySchema.safeParse(params);
+      return parsed.success
+        ? null
+        : `Check the global filters: ${parsed.error.issues.map((issue) => issue.message).join(' ')}`;
+    },
+  });
+  const current = $derived(results.data);
   let rows: Record<string, HTMLElement> = {};
   /** The last focus request that found its row, so that later answers do not move the focus. */
   let shown: typeof focus = null;
@@ -66,41 +70,6 @@
       row?.focus({ preventScroll: true });
       row?.scrollIntoView({ block: 'center' });
     });
-  });
-
-  async function load(params: string, key: string, controller: AbortController) {
-    try {
-      const result = await api.noteEffects(params, controller.signal);
-      if (controller.signal.aborted) return;
-      response = result;
-      responseKey = key;
-    } catch (cause) {
-      if (controller.signal.aborted) return;
-      error =
-        cause instanceof Error ? cause.message : 'Could not load note effects. Please try again.';
-      errorKey = key;
-    }
-  }
-
-  $effect(() => {
-    const key = requestKey;
-    const serialized = params;
-    if (!active || untrack(() => responseKey) === key) return;
-    response = null;
-    responseKey = '';
-    error = '';
-    errorKey = '';
-    const parsed = noteEffectsQuerySchema.safeParse(
-      Object.fromEntries(new URLSearchParams(serialized)),
-    );
-    if (!parsed.success) {
-      error = `Check the global filters: ${parsed.error.issues.map((issue) => issue.message).join(' ')}`;
-      errorKey = key;
-      return;
-    }
-    const controller = new AbortController();
-    void load(serialized, key, controller);
-    return () => controller.abort();
   });
 
   /**
@@ -172,13 +141,13 @@
     </div>
   </header>
 
-  <div class="results" aria-busy={loading}>
-    {#if loading}
+  <div class="results" aria-busy={results.loading}>
+    {#if results.loading}
       <p class="state" role="status">Comparing notes…</p>
-    {:else if currentError}
+    {:else if results.error}
       <div class="state" role="alert">
-        <p>{currentError}</p>
-        <button class="btn-plain" type="button" onclick={() => (retry += 1)}>Try again</button>
+        <p>{results.error}</p>
+        <button class="btn-plain" type="button" onclick={results.retry}>Try again</button>
       </div>
     {:else if current}
       <div class="results-heading">

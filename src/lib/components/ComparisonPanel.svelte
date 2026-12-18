@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick, untrack } from 'svelte';
+  import { createViewRequest } from '../view-request.svelte.js';
   import * as api from '#lib/api';
   import { comparisonQuerySchema } from '#lib/contracts';
   import {
@@ -8,7 +9,6 @@
     type ComparisonGroup,
     type ComparisonMetric,
     type ComparisonRequest,
-    type ComparisonResponse,
     type GroupKey,
     type MetricStats,
     type SleepFilters,
@@ -55,11 +55,6 @@
   let b = $state<SleepFilters>({});
   let aLabel = $state('All nights in view');
   let bLabel = $state('All nights in view');
-  let response = $state<ComparisonResponse | null>(null);
-  let responseKey = $state('');
-  let error = $state('');
-  let errorKey = $state('');
-  let retry = $state(0);
   let sort = $state<ComparisonSort>('mean');
   let direction = $state<'asc' | 'desc'>('desc');
   let cohortSection: HTMLElement;
@@ -67,16 +62,6 @@
   let minimumError = $state('');
   /** Bring A and B into view once the comparison asked for has loaded, not before. */
   let reveal = $state(false);
-
-  let params = $derived(comparisonParams(query, { ...settings, a, b }));
-  let requestKey = $derived(JSON.stringify([params, refresh, retry]));
-  // Gate rendering synchronously, before the effect starts the replacement request.
-  let current = $derived(responseKey === requestKey ? response : null);
-  let currentError = $derived(errorKey === requestKey ? error : '');
-  let loading = $derived(!current && !currentError);
-  let groups = $derived(current ? sortComparisonGroups(current.groups, sort, direction) : []);
-  // Difference bars share one scale, centered on zero.
-  let widest = $derived(Math.max(1e-9, ...groups.map((group) => Math.abs(group.delta ?? 0))));
 
   let applied: ComparisonRequest | null = null;
   function applyRequest(next: ComparisonRequest) {
@@ -93,40 +78,24 @@
     if (next && next !== applied) untrack(() => applyRequest(next));
   });
 
-  async function load(params: string, key: string, controller: AbortController) {
-    try {
-      const result = await api.compare(params, controller.signal);
-      if (controller.signal.aborted) return;
-      response = result;
-      responseKey = key;
-    } catch (cause) {
-      if (controller.signal.aborted) return;
-      error =
-        cause instanceof Error ? cause.message : 'Could not load comparisons. Please try again.';
-      errorKey = key;
-    }
-  }
-
-  $effect(() => {
-    const key = requestKey;
-    const serialized = params;
-    if (!active || untrack(() => responseKey) === key) return;
-    response = null;
-    responseKey = '';
-    error = '';
-    errorKey = '';
-    const parsed = comparisonQuerySchema.safeParse(
-      Object.fromEntries(new URLSearchParams(serialized)),
-    );
-    if (!parsed.success) {
-      error = `Check the comparison and global filters: ${parsed.error.issues.map((issue) => issue.message).join(' ')}`;
-      errorKey = key;
-      return;
-    }
-    const controller = new AbortController();
-    void load(serialized, key, controller);
-    return () => controller.abort();
+  const results = createViewRequest({
+    active: () => active,
+    refresh: () => refresh,
+    params: () => comparisonParams(query, { ...settings, a, b }),
+    load: api.compare,
+    fallback: 'Could not load comparisons. Please try again.',
+    validate(params) {
+      const parsed = comparisonQuerySchema.safeParse(params);
+      return parsed.success
+        ? null
+        : `Check the comparison and global filters: ${parsed.error.issues.map((issue) => issue.message).join(' ')}`;
+    },
   });
+  const current = $derived(results.data);
+
+  let groups = $derived(current ? sortComparisonGroups(current.groups, sort, direction) : []);
+  // Difference bars share one scale, centered on zero.
+  let widest = $derived(Math.max(1e-9, ...groups.map((group) => Math.abs(group.delta ?? 0))));
 
   function setMinimum(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
@@ -151,7 +120,7 @@
 
   // The ranking above A and B is replaced while loading: scrolling earlier would lose them.
   $effect(() => {
-    if (!reveal || !active || loading) return;
+    if (!reveal || !active || results.loading) return;
     reveal = false;
     void tick().then(() => {
       cohortSection?.focus({ preventScroll: true });
@@ -259,13 +228,13 @@
     </div>
   </header>
 
-  <div class="results" aria-busy={loading}>
-    {#if loading}
+  <div class="results" aria-busy={results.loading}>
+    {#if results.loading}
       <p class="state" role="status">Comparing nights…</p>
-    {:else if currentError}
+    {:else if results.error}
       <div class="state" role="alert">
-        <p>{currentError}</p>
-        <button class="btn-plain" type="button" onclick={() => (retry += 1)}>Try again</button>
+        <p>{results.error}</p>
+        <button class="btn-plain" type="button" onclick={results.retry}>Try again</button>
       </div>
     {:else if current}
       <div class="results-heading">
@@ -390,7 +359,9 @@
       </div>
     {:else}
       <p class="hint">
-        {loading ? 'Updating A and B.' : 'A and B are unavailable until the comparison loads.'}
+        {results.loading
+          ? 'Updating A and B.'
+          : 'A and B are unavailable until the comparison loads.'}
       </p>
     {/if}
     <details class="cohort-editors" bind:open={cohortsOpen}>
