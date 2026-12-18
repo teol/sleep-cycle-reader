@@ -35,6 +35,8 @@ export class WrongPasswordError extends Error {
 export function connect(path: string, password?: string): Database.Database {
   const sqlite = new Database(path);
   try {
+    // Temporary files would not be encrypted: sorting and checking a large database can write them.
+    sqlite.pragma('temp_store = MEMORY');
     if (password !== undefined) {
       for (const setting of CIPHER) sqlite.pragma(setting);
       const key = passwordBytes(password);
@@ -71,8 +73,6 @@ export function openDatabase(path: string, password?: string) {
   try {
     sqlite.pragma('journal_mode = WAL');
     sqlite.pragma('busy_timeout = 5000');
-    // Temporary files would not be encrypted.
-    sqlite.pragma('temp_store = MEMORY');
     sqlite.function('unicode_lower', { deterministic: true }, (value: unknown) =>
       typeof value === 'string' ? value.toLowerCase() : null,
     );

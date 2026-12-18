@@ -6,7 +6,7 @@ import {
   type ProtectionState,
 } from '../src/lib/contracts.js';
 import { WrongPasswordError } from './database.js';
-import { LockedError, type Vault } from './vault.js';
+import { LockedError, UnfinishedStartOverError, type Vault } from './vault.js';
 
 declare module 'fastify' {
   interface FastifyContextConfig {
@@ -42,6 +42,8 @@ export function registerProtectionRoutes(app: FastifyInstance, vault: Vault) {
         if (error instanceof WrongPasswordError)
           return reply.code(403).send({ error: error.message });
         if (error instanceof LockedError) throw error;
+        if (error instanceof UnfinishedStartOverError)
+          return reply.code(500).send({ error: error.message });
         return reply.code(500).send({
           error:
             action === 'unlock'
