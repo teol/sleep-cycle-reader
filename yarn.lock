@@ -1809,15 +1809,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@types/better-sqlite3@npm:^7.6.13":
-  version: 7.6.13
-  resolution: "@types/better-sqlite3@npm:7.6.13"
-  dependencies:
-    "@types/node": "npm:*"
-  checksum: 10c0/c4336e7b92343eb0e988ded007c53fa9887b98a38d61175226e86124a1a2c28b1a4e3892873c5041e350b7bfa2901f85c82db1542c4f0eed1d3a899682c92106
-  languageName: node
-  linkType: hard
-
 "@types/cacheable-request@npm:^6.0.1":
   version: 6.0.3
   resolution: "@types/cacheable-request@npm:6.0.3"
@@ -2299,13 +2290,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"better-sqlite3@npm:^13.2.0":
+"better-sqlite3@npm:better-sqlite3-multiple-ciphers@^13.2.0":
   version: 13.2.0
-  resolution: "better-sqlite3@npm:13.2.0"
+  resolution: "better-sqlite3-multiple-ciphers@npm:13.2.0"
   dependencies:
     node-addon-api: "npm:^8.0.0"
     node-gyp: "npm:latest"
-  checksum: 10c0/b1073206f9fcc73ff31300c90805a71ade2b93b5c43cc2db7117f3f3decd82c9991018f8ffbe58f57310b6b037bb4a6d0986b32e5c3b1266be71410e8fa148ad
+  checksum: 10c0/6cbc0fb511c309826ff09f7ee0a4b5689282724a91abd03453602d42b3fe7d474830a927d0c1b019a1b81e373b8cfa8c5bd11f7cbbac3ed9a821388aff5eeeb9
   languageName: node
   linkType: hard
 
@@ -5626,10 +5617,9 @@ __metadata:
     "@sveltejs/kit": "npm:^3.5.2"
     "@sveltejs/vite-plugin-svelte": "npm:^7.3.3"
     "@tailwindcss/vite": "npm:^4.3.5"
-    "@types/better-sqlite3": "npm:^7.6.13"
     "@types/node": "npm:^22.20.8"
     "@vitest/coverage-v8": "npm:5.1.2"
-    better-sqlite3: "npm:^13.2.0"
+    better-sqlite3: "npm:better-sqlite3-multiple-ciphers@^13.2.0"
     concurrently: "npm:^10.1.0"
     csv-parse: "npm:^7.0.3"
     daisyui: "npm:^5.8.3"

@@ -13,16 +13,20 @@
   import MetricGallery from '#lib/components/MetricGallery.svelte';
   import WeekdayChart from '#lib/components/WeekdayChart.svelte';
   import ComparisonPanel from '#lib/components/ComparisonPanel.svelte';
+  import LockScreen from '#lib/components/LockScreen.svelte';
   import FilterEditor from '#lib/components/FilterEditor.svelte';
   import SettingsDialog from '#lib/components/SettingsDialog.svelte';
   import NightPanel from '#lib/components/NightPanel.svelte';
   import Welcome from '#lib/components/Welcome.svelte';
+  import { watchInactivity } from '#lib/auto-lock';
   import type { SleepFilters } from '#lib/filters';
   import { initializeUpdates, runUpdate, updateState } from '#lib/updates';
 
   let data = $state<DashboardResponse | null>(null);
   let loading = $state(true);
   let error = $state('');
+  /** The database is encrypted and waits for its password. */
+  let locked = $state(false);
   let from = $state('');
   let to = $state('');
   let minQuality = $state(0);
@@ -111,9 +115,17 @@
       data = result;
       if (result.pagination.pages > 0 && page > result.pagination.pages)
         page = result.pagination.pages;
+      locked = false;
     } catch (cause) {
-      if (!controller.signal.aborted)
+      if (controller.signal.aborted) return;
+      if (cause instanceof api.LockedError) {
+        // Locked elsewhere: forget everything that was loaded before.
+        if (data) location.reload();
+        locked = true;
+      } else {
+        locked = false;
         error = cause instanceof Error ? cause.message : 'Could not load your sleep data.';
+      }
     } finally {
       if (!controller.signal.aborted) loading = false;
     }
@@ -162,6 +174,20 @@
     importController?.abort();
     detailController?.abort();
   });
+
+  let locking = false;
+  /** Reloading leaves no night in the memory of the page. */
+  async function lock() {
+    if (locking) return;
+    locking = true;
+    try {
+      await api.protect('lock');
+      location.reload();
+    } catch (cause) {
+      locking = false;
+      throw cause;
+    }
+  }
 
   function setPreset(value: string) {
     preset = value;
@@ -310,14 +336,14 @@
   function dragover(event: DragEvent) {
     if (!hasFile(event)) return;
     event.preventDefault();
-    dragging = true;
+    dragging = !locked;
   }
   function drop(event: DragEvent) {
     if (!hasFile(event)) return;
     event.preventDefault();
     dragging = false;
     const file = event.dataTransfer?.files[0];
-    if (file) void importFile(file);
+    if (file && !locked) void importFile(file);
   }
 
   // Tells the desktop menu that commands can be handled: the views and the search field only exist
@@ -339,7 +365,7 @@
       const name: unknown = (event as CustomEvent).detail;
       settingsOpen = name === 'settings' || name === 'updates';
       if (name === 'updates') void runUpdate('check');
-      if (settingsOpen) return;
+      if (settingsOpen || locked) return;
       if (name === 'import') chooseFile();
       // Nothing behind the settings can take the focus until they have closed.
       else if (name === 'search') void tick().then(() => searchInput?.focus());
@@ -350,7 +376,11 @@
     };
     window.addEventListener('app-command', command);
     const stopUpdates = initializeUpdates();
+    const stopWatching = watchInactivity(() => {
+      if (!locked) lock().catch(() => {});
+    });
     return () => {
+      stopWatching();
       stopUpdates();
       window.removeEventListener('app-command', command);
     };
@@ -398,9 +428,11 @@
       ($updateState.phase === 'available' || $updateState.phase === 'ready')}
     onsettings={() => (settingsOpen = true)}
   />
-  <SettingsDialog bind:open={settingsOpen} />
+  <SettingsDialog bind:open={settingsOpen} onlock={lock} />
 
-  {#if !data}
+  {#if locked}
+    <LockScreen onopen={() => (refresh += 1)} />
+  {:else if !data}
     <main class="loading-state">
       {#if loading}
         <p role="status"><LoaderCircle size={18} class="spin" />Opening your nights…</p>

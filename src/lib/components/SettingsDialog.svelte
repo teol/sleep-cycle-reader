@@ -1,5 +1,6 @@
 <script lang="ts">
   import { LoaderCircle, X } from 'lucide-svelte';
+  import ProtectionSettings from './ProtectionSettings.svelte';
   import {
     checksAtStartup,
     runUpdate,
@@ -8,7 +9,7 @@
     updateState,
   } from '#lib/updates';
 
-  let { open = $bindable() }: { open: boolean } = $props();
+  let { open = $bindable(), onlock }: { open: boolean; onlock: () => Promise<void> } = $props();
 
   let dialog: HTMLDialogElement;
   let atStartup = $state(false);
@@ -115,6 +116,9 @@
         <p class="error" role="alert">{error}</p>
       {/if}
     </section>
+
+    <!-- Unmounted with the dialog, so that no typed password outlives it. -->
+    {#if open}<ProtectionSettings {onlock} />{/if}
   </div>
 </dialog>
 
@@ -146,12 +150,15 @@
     font-size: 15px;
     font-weight: 650;
   }
-  section {
+  .content :global(section) {
     display: grid;
     gap: 12px;
     padding-top: 12px;
   }
-  h3 {
+  .content :global(section + section) {
+    margin-top: 14px;
+  }
+  .content :global(h3) {
     padding-bottom: 8px;
     border-bottom: 1px solid var(--line);
     font-weight: 650;
@@ -164,12 +171,12 @@
     gap: 10px 16px;
     min-height: 40px;
   }
-  .hint {
+  .content :global(.hint) {
     color: var(--ink-3);
     font-size: 12px;
     font-weight: 400;
   }
-  .error {
+  .content :global(.error) {
     padding: 8px 12px;
     border-radius: 8px;
     background: var(--danger-soft);

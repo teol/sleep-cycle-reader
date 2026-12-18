@@ -141,3 +141,15 @@ export type UpdateState =
       /** Why the last action failed; the phase is then the one it started from. */
       error: string | null;
     };
+
+export const MIN_PASSWORD_LENGTH = 12;
+const anyPassword = z.string().min(1).max(1024);
+/** Characters as people count them: an emoji or an accented letter is one. */
+export const passwordLength = (password: string) => [...password.normalize('NFC')].length;
+const newPassword = anyPassword.refine((value) => passwordLength(value) >= MIN_PASSWORD_LENGTH);
+export const currentPasswordSchema = z.object({ password: anyPassword }).strict();
+export const newPasswordSchema = z.object({ password: newPassword }).strict();
+export const changePasswordSchema = z.object({ password: anyPassword, newPassword }).strict();
+/** Only the desktop application can encrypt its database. */
+export type ProtectionState =
+  { supported: false } | { supported: true; encrypted: boolean; locked: boolean };
