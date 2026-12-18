@@ -114,7 +114,7 @@ recognized and skipped.
 ### Overview: all your nights on the clock
 
 The first view draws every night as one bar, from bedtime to wake time, over a sky that follows the
-hours. Darker bars are nights of better quality. A sentence sums up how long and when you usually sleep;
+hours. Each bar is shaded by sleep quality, as the legend under the chart shows. A sentence sums up how long and when you usually sleep;
 the figures below give your average quality, the share of your time in bed spent asleep, the nights that
 reached 8 hours and your regularity. Naps and other rare sessions at unusual hours are cut at the edge
 of the chart and counted below it.
@@ -153,12 +153,13 @@ shows the same date in all the others.
 
 If you add notes to your nights in Sleep Cycle, **Effects** compares the nights with each note to all
 your other nights: one row per note, one column for quality, time asleep, time to fall asleep,
-regularity and snoring.
+regularity and snoring. It shows the notes recorded on at least five nights; you can change that
+minimum.
 
-A difference is marked **Better** or **Worse** only when it is large and steady enough not to be a
-matter of luck (its 95% confidence interval leaves out zero). Everything else is faded as **No clear
-effect**. Falling asleep sooner and snoring less count as better. Choose any difference to open it in
-**Compare**, or choose a note in a night's details to find its row.
+A difference is marked **Better** or **Worse** when its 95% confidence interval leaves out zero, and
+faded as **No clear effect** otherwise. Some differences can still look clear by chance. Falling asleep
+sooner and snoring less count as better. Choose any difference to open it in **Compare**, or choose a
+note in a night's details to find its row, if that note is on enough nights.
 
 ### Compare: any two groups of nights
 
@@ -167,8 +168,9 @@ effect**. Falling asleep sooner and snoring less count as better. Choose any dif
   <img src="docs/images/compare-light.webp" alt="Compare: snoring time by note, with nights tagged Glass of wine set against all other nights.">
 </picture>
 
-Rank your notes, cities, weather or days of the week by any measurement, then put two groups of nights
-side by side: with and without a note, or any two sets of conditions you define.
+Rank your notes, cities, weather or days of the week by one of seven outcomes (sleep quality, time
+asleep, time in bed, time to fall asleep, regularity, snoring time or sleep efficiency), then put two
+groups of nights side by side: with and without a note, or any two sets of conditions you define.
 
 <details>
 <summary>More about Compare</summary>
@@ -191,7 +193,9 @@ The bar at the top applies to every view: the last 30 days, 90 days or year, any
 minimum quality, and a search through notes and cities. **Filters** adds everything else: notes to
 include or exclude, cities, weather, days of the week, snoring, bedtime and wake time windows (even
 across midnight), and ranges for any measurement. Changes take effect when you choose **Apply
-filters**, and each choice shows how many nights it would leave.
+filters**. Next to each choice is the number of its nights among those your other rules leave, next to
+each exclusion the number of nights it removes, and below the editor the number of nights that match
+everything.
 
 ### Shortcuts
 
