@@ -18,5 +18,5 @@
     "tests/**/*.ts",
     "drizzle.config.ts"
   ],
-  "exclude": ["tests/e2e", "tests/electron"]
+  "exclude": ["tests/e2e", "tests/electron", "tests/screenshots"]
 }
