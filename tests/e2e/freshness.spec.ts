@@ -75,6 +75,21 @@ test('Effects cancels a hidden request, retries a failure and reuses a successfu
 }) => {
   await page.goto('/');
   await importSamples(page);
+  // Observe only the first fetch. A retry alone cannot prove the hidden request was cancelled.
+  const first = await page.evaluateHandle(() => {
+    const fetch = window.fetch;
+    const request = { signal: null as AbortSignal | null };
+    window.fetch = (input, init) => {
+      const url = input instanceof Request ? input.url : String(input);
+      if (new URL(url, location.href).pathname === '/api/note-effects') {
+        request.signal = init?.signal ?? (input instanceof Request ? input.signal : null);
+        window.fetch = fetch;
+      }
+      return fetch.call(window, input, init);
+    };
+    return request;
+  });
+  const aborted = () => first.evaluate(({ signal }) => signal?.aborted);
   let pending: Route;
   let requests = 0;
   await page.route('**/api/note-effects**', (route) => {
@@ -88,7 +103,9 @@ test('Effects cancels a hidden request, retries a failure and reuses a successfu
   });
   await openView(page, 'Effects');
   await expect.poll(() => requests).toBe(1);
+  expect(await aborted()).toBe(false);
   await openView(page, 'Journal');
+  await expect.poll(aborted).toBe(true);
   await pending!.fulfill({ status: 500, json: { error: 'Stale failure' } });
   await openView(page, 'Effects');
   await expect(page.getByRole('alert')).toContainText('Temporary failure');
