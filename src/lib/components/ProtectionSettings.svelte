@@ -155,9 +155,9 @@
       {/if}
       {#if error}<p class="error" role="alert">{error}</p>{/if}
       <div class="actions">
-        <button type="button" class="btn-plain" disabled={working} onclick={() => open(null)}
-          >Cancel</button
-        >
+        <button type="button" class="btn-plain" disabled={working} onclick={() => open(null)}>
+          Cancel
+        </button>
         <button class="btn-fill" disabled={working}>
           {#if working}<LoaderCircle size={15} class="spin" />{/if}
           {submitLabels[chosen][working ? 1 : 0]}
@@ -169,9 +169,12 @@
     {#if protection.encrypted}
       {#if !notice}<p>Your sleep data is encrypted.</p>{/if}
       <div class="actions">
-        <button class="btn-fill" onclick={() => onlock().catch((cause) => (error = message(cause)))}
-          >Lock now</button
+        <button
+          class="btn-fill"
+          onclick={() => onlock().catch((cause) => (error = message(cause)))}
         >
+          Lock now
+        </button>
         <button class="btn-plain" onclick={() => open('change')}>Change password…</button>
         <button class="btn-plain" onclick={() => open('disable')}>Remove password…</button>
       </div>

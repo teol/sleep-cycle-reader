@@ -1,6 +1,6 @@
 import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import asar from '@electron/asar';
+import { listPackage } from '@electron/asar';
 
 const ALLOWED = new Set(['build', 'dist', 'drizzle', 'node_modules', 'package.json']);
 const PRIVATE_FILE = /(^|\/)\.env|\.(csv|db|sqlite3?)(-(wal|shm|journal))?$/i;
@@ -26,7 +26,7 @@ export default async function verifyPackage(context) {
   const resources = resourcesDirectory(context);
   const unpacked = join(resources, 'app.asar.unpacked');
   const unexpected = unexpectedFiles([
-    ...asar.listPackage(join(resources, 'app.asar'), { isPack: false }),
+    ...listPackage(join(resources, 'app.asar'), { isPack: false }),
     ...readdirSync(unpacked, { recursive: true }),
   ]);
   if (unexpected.length)

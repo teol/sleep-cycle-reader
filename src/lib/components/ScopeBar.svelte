@@ -61,8 +61,10 @@
           ? undefined
           : `${item.name}, counted from the latest night in your export`}
         disabled={item.value !== 'all' && !hasDates}
-        onclick={() => onpreset(item.value)}>{item.label}</button
+        onclick={() => onpreset(item.value)}
       >
+        {item.label}
+      </button>
     {/each}
   </div>
   <div class="dates" title={`${rangeLabel}. Nights are dated by the morning you woke up.`}>
@@ -98,15 +100,17 @@
   >
     <SlidersHorizontal size={14} />Filters{#if conditionCount}<span
         class="count"
-        aria-label={`${conditionCount} active`}>{conditionCount}</span
-      >{/if}
+        aria-label={`${conditionCount} active`}
+      >
+        {conditionCount}
+      </span>{/if}
   </button>
   {#if hasFilters}<button class="text-button" onclick={onreset}>Reset</button>{/if}
   <p class="results-status" role="status">
     {#if loading}<LoaderCircle size={13} class="spin" />{/if}
-    {#if stale}Showing previous results{:else if count === total}<strong
-        >{total.toLocaleString('en-US')}</strong
-      >
+    {#if stale}Showing previous results{:else if count === total}<strong>
+        {total.toLocaleString('en-US')}
+      </strong>
       {total === 1 ? 'night' : 'nights'}{:else}<strong>{count.toLocaleString('en-US')}</strong>
       of {total.toLocaleString('en-US')} nights{/if}
   </p>

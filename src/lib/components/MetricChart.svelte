@@ -188,8 +188,9 @@
       aria-expanded={expanded}
       title={expanded ? 'Reduce' : 'Enlarge'}
       onclick={onexpand}
-      >{#if expanded}<Minimize2 size={14} />{:else}<Maximize2 size={14} />{/if}</button
     >
+      {#if expanded}<Minimize2 size={14} />{:else}<Maximize2 size={14} />{/if}
+    </button>
   </header>
   <!-- Doubles as the tooltip: pointing at one chart updates the figure of every chart. -->
   <p class="figure">
@@ -198,9 +199,9 @@
       <span>{[hoursOf(current), periodLabel(current.period)].filter(Boolean).join(' · ')}</span>
     {:else}
       <strong>{metric.format(mean)}</strong>
-      {#if mean !== null}<span
-          >{['average', isSpan ? hoursOf(usual) : ''].filter(Boolean).join(' · ')}</span
-        >{/if}
+      {#if mean !== null}<span>
+          {['average', isSpan ? hoursOf(usual) : ''].filter(Boolean).join(' · ')}
+        </span>{/if}
     {/if}
   </p>
   <div class="canvas" bind:clientWidth={width} bind:clientHeight={height}>
@@ -293,8 +294,10 @@
               x={Math.min(x(index), right - 14)}
               y={bottom + 17}
               text-anchor="middle"
-              class="share">{Math.round(value)}%</text
+              class="share"
             >
+              {Math.round(value)}%
+            </text>
           {/if}
         {/each}
       {/if}
@@ -329,9 +332,9 @@
       {#each extremes as extreme (extreme.label)}
         <li>
           {extreme.label}: <strong>{metric.format(extreme.value)}</strong>
-          <button class="text-button" onclick={() => onopen(extreme.night.id)}
-            >{dayLabel(extreme.night.date)}</button
-          >
+          <button class="text-button" onclick={() => onopen(extreme.night.id)}>
+            {dayLabel(extreme.night.date)}
+          </button>
         </li>
       {/each}
     </ul>

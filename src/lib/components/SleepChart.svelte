@@ -118,14 +118,18 @@
         aria-pressed={showDuration}
         onclick={() => {
           if (showQuality) showDuration = !showDuration;
-        }}>Time asleep</button
+        }}
       >
+        Time asleep
+      </button>
       <button
         aria-pressed={showQuality}
         onclick={() => {
           if (showDuration) showQuality = !showQuality;
-        }}>Sleep quality</button
+        }}
       >
+        Sleep quality
+      </button>
     </div>
     {#if averaged}
       <ul class="key">
@@ -186,8 +190,10 @@
           <text
             x={x(tick.time)}
             y={height - 8}
-            text-anchor={x(tick.time) > right - 50 ? 'end' : 'start'}>{tick.label}</text
+            text-anchor={x(tick.time) > right - 50 ? 'end' : 'start'}
           >
+            {tick.label}
+          </text>
         {/each}
       </svg>
     </div>
@@ -201,8 +207,10 @@
         class="icon-button"
         aria-label="Previous night in chart"
         disabled={index <= 0}
-        onclick={() => (selected = index - 1)}><ChevronLeft size={16} /></button
+        onclick={() => (selected = index - 1)}
       >
+        <ChevronLeft size={16} />
+      </button>
       <input
         type="range"
         aria-label="Select a night in the sleep chart"
@@ -216,8 +224,10 @@
         class="icon-button"
         aria-label="Next night in chart"
         disabled={index >= points.length - 1}
-        onclick={() => (selected = index + 1)}><ChevronRight size={16} /></button
+        onclick={() => (selected = index + 1)}
       >
+        <ChevronRight size={16} />
+      </button>
     </div>
   {/if}
 </section>

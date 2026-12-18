@@ -32,7 +32,7 @@ launches.
 
 ## Requirements
 
-- **Node.js 22.22+ on the 22.x line, or Node.js 24.x LTS**.
+- **Node.js 22.22+ on the 22.x line or 24.11+ on the 24.x line**. The build uses tsup 9.
 - **Yarn 4.18.1**, selected by `packageManager` through Corepack. Install Corepack separately if your
   Node.js distribution does not include it.
 - A native build toolchain if `better-sqlite3` has no prebuilt binary for your Node.js/OS combination:

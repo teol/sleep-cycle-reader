@@ -244,14 +244,14 @@
   <details class="disclosure">
     <summary>
       {title}
-      <span class="count"
-        >{[
+      <span class="count">
+        {[
           draft[key]?.length ? `${draft[key].length} selected` : '',
           draft[excluded]?.length ? `${draft[excluded].length} excluded` : '',
         ]
           .filter(Boolean)
-          .join(', ')}</span
-      >
+          .join(', ')}
+      </span>
     </summary>
     <fieldset class="facet">
       <legend class="sr-only">{title} conditions</legend>
@@ -278,9 +278,9 @@
             <option value="all">All selected tags</option>
           </select>
         {:else}
-          <span class="hint"
-            >Match any selected {key === 'cities' ? 'city' : 'weather condition'}.</span
-          >
+          <span class="hint">
+            Match any selected {key === 'cities' ? 'city' : 'weather condition'}.
+          </span>
         {/if}
       </div>
       <fieldset class="choices" aria-describedby={`${idPrefix}-${key}-counts`}>
@@ -300,8 +300,10 @@
             <span>{option.label}</span>
             {#if option.count !== null}<span
                 class="option-count"
-                aria-label={`${option.count} nights`}>{option.count.toLocaleString('en-US')}</span
-              >{/if}
+                aria-label={`${option.count} nights`}
+              >
+                {option.count.toLocaleString('en-US')}
+              </span>{/if}
           </label>
         {:else}
           <p class="hint">
@@ -317,10 +319,10 @@
         Counts follow your dates, search and other filters. Select nothing to keep them all.
       </p>
       <details class="advanced">
-        <summary
-          >Exclude {title.toLowerCase()}
-          <span class="count">{draft[excluded]?.length ?? 0}</span></summary
-        >
+        <summary>
+          Exclude {title.toLowerCase()}
+          <span class="count">{draft[excluded]?.length ?? 0}</span>
+        </summary>
         <fieldset class="choices">
           <legend class="sr-only">Exclude {title.toLowerCase()}</legend>
           {#each facetChoices(options?.excluded[key], excluded) as option, index (option.value)}
@@ -338,8 +340,10 @@
               <span>{option.label}</span>
               {#if option.count !== null}<span
                   class="option-count"
-                  aria-label={`${option.count} nights`}>{option.count.toLocaleString('en-US')}</span
-                >{/if}
+                  aria-label={`${option.count} nights`}
+                >
+                  {option.count.toLocaleString('en-US')}
+                </span>{/if}
             </label>
           {:else}
             <p class="hint">
@@ -376,22 +380,22 @@
   {#if includeDates}
     <fieldset class="date-fields">
       <legend>Wake dates</legend>
-      <label for={`${idPrefix}-from`}
-        >From (inclusive){#key nativeReset}<input
+      <label for={`${idPrefix}-from`}>
+        From (inclusive){#key nativeReset}<input
             id={`${idPrefix}-from`}
             type="date"
             value={draft.from ?? ''}
             onchange={(event) => setField('from', event.currentTarget.value)}
-          />{/key}</label
-      >
-      <label for={`${idPrefix}-to`}
-        >Through (inclusive){#key nativeReset}<input
+          />{/key}
+      </label>
+      <label for={`${idPrefix}-to`}>
+        Through (inclusive){#key nativeReset}<input
             id={`${idPrefix}-to`}
             type="date"
             value={draft.to ?? ''}
             onchange={(event) => setField('to', event.currentTarget.value)}
-          />{/key}</label
-      >
+          />{/key}
+      </label>
     </fieldset>
   {/if}
   <div class="context-grid">
@@ -400,18 +404,18 @@
     {@render facet('weather', 'excludedWeather', 'weatherPresence', 'Weather')}
   </div>
   <details class="disclosure">
-    <summary
-      >Schedule and snoring <span class="count"
-        >{[
+    <summary>
+      Schedule and snoring <span class="count">
+        {[
           draft.weekdays?.length
             ? `${draft.weekdays.length} ${draft.weekdays.length === 1 ? 'weekday' : 'weekdays'}`
             : '',
           draft.snoring ? 'snoring rule' : '',
         ]
           .filter(Boolean)
-          .join(', ')}</span
-      ></summary
-    >
+          .join(', ')}
+      </span>
+    </summary>
     <div class="schedule">
       <fieldset class="choices weekday-choices">
         <legend>Wake weekday</legend>
@@ -428,14 +432,17 @@
               onchange={(event) => toggleWeekday(index, event.currentTarget.checked)}
             />
             <span>{day}</span>
-            {#if options}<span class="option-count" aria-label={`${options.weekdays[index]} nights`}
-                >{options.weekdays[index]?.toLocaleString('en-US')}</span
-              >{/if}
+            {#if options}<span
+                class="option-count"
+                aria-label={`${options.weekdays[index]} nights`}
+              >
+                {options.weekdays[index]?.toLocaleString('en-US')}
+              </span>{/if}
           </label>
         {/each}
       </fieldset>
-      <label for={`${idPrefix}-snoring`}
-        >Snoring detected
+      <label for={`${idPrefix}-snoring`}>
+        Snoring detected
         <select
           id={`${idPrefix}-snoring`}
           value={draft.snoring ?? ''}
@@ -451,8 +458,8 @@
         {#each [{ label: 'Bedtime', from: 'bedtimeFrom', to: 'bedtimeTo' }, { label: 'Wake time', from: 'wakeTimeFrom', to: 'wakeTimeTo' }] as window}
           <fieldset class="time-window">
             <legend>{window.label} window</legend>
-            <label for={`${idPrefix}-${window.from}`}
-              >From
+            <label for={`${idPrefix}-${window.from}`}>
+              From
               {#key nativeReset}<input
                   id={`${idPrefix}-${window.from}`}
                   type="time"
@@ -461,8 +468,8 @@
                     setField(window.from as 'bedtimeFrom', event.currentTarget.value)}
                 />{/key}
             </label>
-            <label for={`${idPrefix}-${window.to}`}
-              >Through
+            <label for={`${idPrefix}-${window.to}`}>
+              Through
               {#key nativeReset}<input
                   id={`${idPrefix}-${window.to}`}
                   type="time"
@@ -481,13 +488,13 @@
     </div>
   </details>
   <details class="disclosure" bind:open={measurementsOpen}>
-    <summary
-      >Measurements <span class="count"
-        >{activeMetrics.length
+    <summary>
+      Measurements <span class="count">
+        {activeMetrics.length
           ? `${activeMetrics.length} ${activeMetrics.length === 1 ? 'rule' : 'rules'}`
-          : ''}</span
-      ></summary
-    >
+          : ''}
+      </span>
+    </summary>
     <div class="measurements">
       <p class="hint" id={`${idPrefix}-range-help`}>
         Bounds are inclusive, in the displayed units. A bounded range requires a recorded value;
@@ -499,16 +506,18 @@
         <fieldset class="measurement" aria-describedby={`${idPrefix}-range-help`}>
           <legend>{metadata.label} <span class="hint">({metadata.unit})</span></legend>
           <div class="range-row">
-            <label for={`${idPrefix}-${key}-presence`}
-              >Recording
+            <label for={`${idPrefix}-${key}-presence`}>
+              Recording
               <select id={`${idPrefix}-${key}-presence`} bind:value={range.presence}>
                 <option value="">Any</option><option value="recorded">Recorded only</option><option
-                  value="missing">Missing only</option
+                  value="missing"
                 >
+                  Missing only
+                </option>
               </select>
             </label>
-            <label for={`${idPrefix}-${key}-min`}
-              >Minimum ({metadata.unit})
+            <label for={`${idPrefix}-${key}-min`}>
+              Minimum ({metadata.unit})
               {#key nativeReset}<input
                   id={`${idPrefix}-${key}-min`}
                   type="number"
@@ -523,8 +532,8 @@
                   }}
                 />{/key}
             </label>
-            <label for={`${idPrefix}-${key}-max`}
-              >Maximum ({metadata.unit})
+            <label for={`${idPrefix}-${key}-max`}>
+              Maximum ({metadata.unit})
               {#key nativeReset}<input
                   id={`${idPrefix}-${key}-max`}
                   type="number"
@@ -546,13 +555,15 @@
               onclick={() => {
                 delete ranges[key];
                 notice = '';
-              }}>Remove</button
+              }}
             >
+              Remove
+            </button>
           </div>
         </fieldset>
       {/each}
-      <label class="add-measurement" for={`${idPrefix}-add-measurement`}
-        >Add measurement rule
+      <label class="add-measurement" for={`${idPrefix}-add-measurement`}>
+        Add measurement rule
         <select id={`${idPrefix}-add-measurement`} onchange={addMeasurement}>
           <option value="">Choose a measurement…</option>
           {#each numericMetricKeys.filter((key) => !ranges[key]) as key}
@@ -579,12 +590,10 @@
     {/if}
     <button class="btn-fill" type="submit">Apply filters</button>
     <button class="btn-plain" type="button" onclick={reset}>Reset filters</button>
-    <span role="status" class="hint"
-      >{#if notice}{notice}{:else if options && validDraft}{options.matching.toLocaleString(
-          'en-US',
-        )}
-        {options.matching === 1 ? 'night matches' : 'nights match'}{/if}</span
-    >
+    <span role="status" class="hint">
+      {#if notice}{notice}{:else if options && validDraft}{options.matching.toLocaleString('en-US')}
+        {options.matching === 1 ? 'night matches' : 'nights match'}{/if}
+    </span>
   </div>
 </form>
 

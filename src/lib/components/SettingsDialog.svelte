@@ -60,8 +60,10 @@
         class="icon-button"
         aria-label="Close settings"
         title="Close (Esc)"
-        onclick={() => dialog.close()}><X size={17} /></button
+        onclick={() => dialog.close()}
       >
+        <X size={17} />
+      </button>
     </header>
 
     <section aria-labelledby="updates-title">
@@ -73,13 +75,13 @@
             <p class="hint">Installed: version {update.currentVersion}</p>
           </div>
           {#if update.phase === 'available'}
-            <button class="btn-fill" onclick={() => runUpdate('download')}
-              >{update.method === 'browser' ? 'Open download page' : 'Download'}</button
-            >
+            <button class="btn-fill" onclick={() => runUpdate('download')}>
+              {update.method === 'browser' ? 'Open download page' : 'Download'}
+            </button>
           {:else if update.phase === 'ready'}
-            <button class="btn-fill" onclick={() => runUpdate('install')}
-              >Restart and install</button
-            >
+            <button class="btn-fill" onclick={() => runUpdate('install')}>
+              Restart and install
+            </button>
           {:else if update.phase === 'idle' || update.phase === 'current'}
             <button class="btn-plain" onclick={() => runUpdate('check')}>Check for updates</button>
           {:else}

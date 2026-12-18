@@ -68,8 +68,10 @@
           onclick={(event) => {
             event.preventDefault();
             onview(item.id);
-          }}><Icon size={15} aria-hidden="true" />{item.label}</a
+          }}
         >
+          <Icon size={15} aria-hidden="true" />{item.label}
+        </a>
       {/each}
     </nav>
     <label class="search">
@@ -84,9 +86,9 @@
         maxlength="200"
       />
       {#if search}
-        <button type="button" aria-label="Clear search" onclick={() => (search = '')}
-          ><X size={13} /></button
-        >
+        <button type="button" aria-label="Clear search" onclick={() => (search = '')}>
+          <X size={13} />
+        </button>
       {/if}
     </label>
   {/if}
@@ -97,8 +99,10 @@
       class:badge={updateAvailable}
       aria-label={updateAvailable ? 'Settings, update available' : 'Settings'}
       title={updateAvailable ? 'Settings: update available' : 'Settings'}
-      onclick={onsettings}><Settings size={16} aria-hidden="true" /></button
+      onclick={onsettings}
     >
+      <Settings size={16} aria-hidden="true" />
+    </button>
     {#if ready}
       <button class="btn-fill" aria-label="Import" onclick={onimport} disabled={importing}>
         {#if importing}<LoaderCircle size={15} class="spin" />{:else}<FileUp size={15} />{/if}

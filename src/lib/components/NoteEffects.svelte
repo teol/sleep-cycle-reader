@@ -123,8 +123,8 @@
       </p>
     </div>
     <div class="settings">
-      <label for={`${uid}-minimum`}
-        >Minimum nights per note
+      <label for={`${uid}-minimum`}>
+        Minimum nights per note
         <input
           id={`${uid}-minimum`}
           class="control"
@@ -152,11 +152,11 @@
     {:else if current}
       <div class="results-heading">
         <h2>Difference with the other nights</h2>
-        <span class="hint"
-          >{current.notes.length.toLocaleString('en-US')}
+        <span class="hint">
+          {current.notes.length.toLocaleString('en-US')}
           {current.notes.length === 1 ? 'note' : 'notes'} in {current.count.toLocaleString('en-US')}
-          {current.count === 1 ? 'night' : 'nights'} in view</span
-        >
+          {current.count === 1 ? 'night' : 'nights'} in view
+        </span>
         <ul class="legend" aria-label="Legend">
           <li class="better">Better</li>
           <li class="worse">Worse</li>
@@ -186,10 +186,10 @@
           onfocusin={clearOfNotes}
         >
           <table>
-            <caption class="sr-only"
-              >Each note against the other nights in view: the difference of means for each outcome,
-              and whether its 95% interval leaves out zero. Select a difference to compare it.</caption
-            >
+            <caption class="sr-only">
+              Each note against the other nights in view: the difference of means for each outcome,
+              and whether its 95% interval leaves out zero. Select a difference to compare it.
+            </caption>
             <thead>
               <tr>
                 <th scope="col">Note</th>
@@ -215,9 +215,9 @@
                         ? 'unclear'
                         : effectTone(metric, effect.effect)}"
                     >
-                      {#snippet difference()}<span class="amount"
-                          >{comparisonDelta(metric, effect.delta)}</span
-                        ><span class="verdict">{verdict(note, metric)}</span>{/snippet}
+                      {#snippet difference()}<span class="amount">
+                          {comparisonDelta(metric, effect.delta)}
+                        </span><span class="verdict">{verdict(note, metric)}</span>{/snippet}
                       {#if openable}
                         <button
                           type="button"
@@ -225,8 +225,10 @@
                           title={effect.interval
                             ? `95% interval: ${comparisonInterval(metric, effect.interval)}`
                             : undefined}
-                          onclick={() => onopen(note, metric)}>{@render difference()}</button
+                          onclick={() => onopen(note, metric)}
                         >
+                          {@render difference()}
+                        </button>
                       {:else}
                         <span class="cell">{@render difference()}</span>
                       {/if}
@@ -245,9 +247,9 @@
     <summary>How to read these numbers</summary>
     <ul>
       <li>
-        Each difference is the mean of the nights with the note minus the mean of the <strong
-          >other nights</strong
-        > in view.
+        Each difference is the mean of the nights with the note minus the mean of the <strong>
+          other nights
+        </strong> in view.
       </li>
       <li>
         Better or worse means the 95% interval of that difference leaves out zero: more sleep, a

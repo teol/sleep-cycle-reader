@@ -179,22 +179,22 @@
       </p>
     </div>
     <div class="settings">
-      <label for={`${uid}-metric`}
-        >Outcome
+      <label for={`${uid}-metric`}>
+        Outcome
         <select id={`${uid}-metric`} class="control" bind:value={settings.metric}>
-          {#each comparisonMetrics as metric}<option value={metric}
-              >{numericMetrics[metric].label}</option
-            >{/each}
+          {#each comparisonMetrics as metric}<option value={metric}>
+              {numericMetrics[metric].label}
+            </option>{/each}
         </select>
       </label>
-      <label for={`${uid}-group`}
-        >Group by
+      <label for={`${uid}-group`}>
+        Group by
         <select id={`${uid}-group`} class="control" bind:value={settings.groupBy}>
           {#each groupChoices as choice}<option value={choice.value}>{choice.label}</option>{/each}
         </select>
       </label>
-      <label for={`${uid}-minimum`}
-        >Minimum nights per group
+      <label for={`${uid}-minimum`}>
+        Minimum nights per group
         <input
           id={`${uid}-minimum`}
           class="control"
@@ -208,22 +208,23 @@
         />
         {#if minimumError}<span class="field-error" role="alert">{minimumError}</span>{/if}
       </label>
-      <label for={`${uid}-sort`}
-        >Rank by
+      <label for={`${uid}-sort`}>
+        Rank by
         <select id={`${uid}-sort`} class="control" bind:value={sort}>
           <option value="mean">Mean</option><option value="median">Median</option><option
-            value="delta">Difference</option
-          ><option value="count">Nights</option><option value="measuredCount"
-            >Measured nights</option
+            value="delta"
           >
+            Difference
+          </option><option value="count">Nights</option><option value="measuredCount">
+            Measured nights
+          </option>
         </select>
       </label>
-      <label for={`${uid}-direction`}
-        >Order
-        <select id={`${uid}-direction`} class="control" bind:value={direction}
-          ><option value="desc">Highest first</option><option value="asc">Lowest first</option
-          ></select
-        >
+      <label for={`${uid}-direction`}>
+        Order
+        <select id={`${uid}-direction`} class="control" bind:value={direction}>
+          <option value="desc">Highest first</option><option value="asc">Lowest first</option>
+        </select>
       </label>
     </div>
   </header>
@@ -243,12 +244,12 @@
             .find((choice) => choice.value === current.groupBy)
             ?.label.toLowerCase()}
         </h2>
-        <span class="hint"
-          >{current.overall.measuredCount.toLocaleString('en-US')} measured of {current.overall.count.toLocaleString(
+        <span class="hint">
+          {current.overall.measuredCount.toLocaleString('en-US')} measured of {current.overall.count.toLocaleString(
             'en-US',
           )}
-          {current.overall.count === 1 ? 'night' : 'nights'} in view</span
-        >
+          {current.overall.count === 1 ? 'night' : 'nights'} in view
+        </span>
       </div>
       {#if current.overall.count === 0}
         <p class="state">No night matches the current filters. Widen them to compare conditions.</p>
@@ -260,62 +261,76 @@
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (The overflow region needs keyboard focus for horizontal scrolling.) -->
         <div class="table-scroll" role="region" aria-label="Condition ranking" tabindex="0">
           <table>
-            <caption class="sr-only"
-              >Condition groups ranked by {sort}, {direction === 'desc' ? 'highest' : 'lowest'} first.
-              Differences use each group's other nights, not the overall mean.</caption
-            >
-            <thead
-              ><tr
-                ><th scope="col">Condition</th><th scope="col" class="number">Nights</th><th
+            <caption class="sr-only">
+              Condition groups ranked by {sort}, {direction === 'desc' ? 'highest' : 'lowest'} first.
+              Differences use each group's other nights, not the overall mean.
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Condition</th><th scope="col" class="number">Nights</th><th
                   scope="col"
-                  class="number">Measured</th
-                ><th scope="col" class="number">Mean</th><th scope="col" class="number">Median</th
-                ><th scope="col" class="number">Other nights</th><th scope="col" class="difference"
-                  >Difference</th
-                ><th scope="col"><span class="sr-only">Actions</span></th></tr
-              ></thead
-            >
+                  class="number"
+                >
+                  Measured
+                </th><th scope="col" class="number">Mean</th><th scope="col" class="number">
+                  Median
+                </th><th scope="col" class="number">Other nights</th><th
+                  scope="col"
+                  class="difference"
+                >
+                  Difference
+                </th><th scope="col"><span class="sr-only">Actions</span></th>
+              </tr>
+            </thead>
             <tbody>
               {#each groups as group (group.key)}
                 <tr>
-                  <th scope="row"
-                    ><span class="group-label">{group.label}</span>
+                  <th scope="row">
+                    <span class="group-label">{group.label}</span>
                     {#if group.lowSample || group.measuredCount < 5 || group.baseline.measuredCount < 5}<span
-                        class="low-sample">Low sample</span
-                      >{/if}
-                    {#if group.measuredCount === 0}<span class="hint">Outcome not recorded</span
-                      >{/if}
+                        class="low-sample"
+                      >
+                        Low sample
+                      </span>{/if}
+                    {#if group.measuredCount === 0}<span class="hint">
+                        Outcome not recorded
+                      </span>{/if}
                   </th>
-                  <td class="number">{group.count.toLocaleString('en-US')}</td><td class="number"
-                    >{group.measuredCount.toLocaleString('en-US')}</td
-                  >
+                  <td class="number">{group.count.toLocaleString('en-US')}</td><td class="number">
+                    {group.measuredCount.toLocaleString('en-US')}
+                  </td>
                   <td class="number strong">{comparisonValue(current.metric, group.mean)}</td><td
-                    class="number">{comparisonValue(current.metric, group.median)}</td
+                    class="number"
                   >
+                    {comparisonValue(current.metric, group.median)}
+                  </td>
                   <td
                     class="number"
                     title={`${group.baseline.measuredCount.toLocaleString('en-US')} measured of ${group.baseline.count.toLocaleString('en-US')} nights`}
-                    >{comparisonValue(current.metric, group.baseline.mean)}</td
                   >
-                  <td class="difference"
-                    ><div>
-                      <span class="axis" aria-hidden="true"
-                        >{#if group.delta}<i
+                    {comparisonValue(current.metric, group.baseline.mean)}
+                  </td>
+                  <td class="difference">
+                    <div>
+                      <span class="axis" aria-hidden="true">
+                        {#if group.delta}<i
                             class:below={group.delta < 0}
                             style:width={`${(Math.abs(group.delta) / widest) * 50}%`}
-                          ></i>{/if}</span
-                      >
+                          ></i>{/if}
+                      </span>
                       <span class="amount">{comparisonDelta(current.metric, group.delta)}</span>
-                    </div></td
-                  >
-                  <td class="action"
-                    ><button
+                    </div>
+                  </td>
+                  <td class="action">
+                    <button
                       class="btn-plain"
                       type="button"
                       aria-label={`Compare ${group.label}`}
-                      onclick={() => compareGroup(group)}>Compare</button
-                    ></td
-                  >
+                      onclick={() => compareGroup(group)}
+                    >
+                      Compare
+                    </button>
+                  </td>
                 </tr>
               {/each}
             </tbody>

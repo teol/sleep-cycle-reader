@@ -439,8 +439,10 @@
               class="icon-button"
               aria-label="Close filters"
               title="Close (Esc)"
-              onclick={panel.close}><X size={17} /></button
+              onclick={panel.close}
             >
+              <X size={17} />
+            </button>
           </header>
           <div class="filters-body">
             <FilterEditor
