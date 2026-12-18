@@ -5,29 +5,51 @@ const CHECK_INTERVAL = 10_000;
 const ACTIVITY = ['pointerdown', 'pointermove', 'keydown', 'wheel'] as const;
 
 const valid = (value: unknown) => autoLockChoices.find((minutes) => minutes === Number(value)) ?? 0;
-/** The choice in effect in this window, even when storage refuses it. */
+/** Read once: activity checks it on every movement. */
 let chosen: number | undefined;
 
 export function autoLockMinutes(): number {
   if (chosen === undefined) {
-    try {
-      chosen = valid(localStorage.getItem(AUTO_LOCK_STORAGE_KEY));
-    } catch {
-      chosen = 0;
-    }
+    chosen = 0;
+    // A choice that could only be kept for this window overrides the saved one.
+    for (const storage of ['sessionStorage', 'localStorage'] as const)
+      try {
+        const stored = window[storage].getItem(AUTO_LOCK_STORAGE_KEY);
+        if (stored !== null) {
+          chosen = valid(stored);
+          break;
+        }
+      } catch {
+        // Storage refused: try the other one.
+      }
   }
   return chosen;
 }
 
-/** Applies the choice to this window. False when it could not be kept for the next start. */
-export function setAutoLockMinutes(minutes: number): boolean {
-  chosen = valid(minutes);
+/**
+ * Locking reloads the page, so a choice must be stored to last: `saved` for every start, `window`
+ * until this window closes, `refused` when nothing can keep it and the previous choice stays.
+ */
+export function setAutoLockMinutes(minutes: number): 'saved' | 'window' | 'refused' {
+  const value = valid(minutes);
   try {
-    if (chosen) localStorage.setItem(AUTO_LOCK_STORAGE_KEY, String(chosen));
+    if (value) localStorage.setItem(AUTO_LOCK_STORAGE_KEY, String(value));
     else localStorage.removeItem(AUTO_LOCK_STORAGE_KEY);
-    return true;
+    chosen = value;
+    try {
+      sessionStorage.removeItem(AUTO_LOCK_STORAGE_KEY);
+    } catch {
+      // Nothing was kept there.
+    }
+    return 'saved';
   } catch {
-    return false;
+    try {
+      sessionStorage.setItem(AUTO_LOCK_STORAGE_KEY, String(value));
+      chosen = value;
+      return 'window';
+    } catch {
+      return 'refused';
+    }
   }
 }
 

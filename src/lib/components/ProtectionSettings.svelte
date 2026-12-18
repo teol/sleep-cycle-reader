@@ -24,7 +24,7 @@
   let error = $state('');
   let notice = $state('');
   let autoLock = $state(autoLockMinutes());
-  let autoLockKept = $state(true);
+  let autoLockKept = $state<ReturnType<typeof setAutoLockMinutes>>('saved');
   let form = $state<HTMLFormElement>();
 
   const message = (cause: unknown) =>
@@ -180,17 +180,22 @@
         <select
           class="control"
           bind:value={autoLock}
-          onchange={() => (autoLockKept = setAutoLockMinutes(autoLock))}
+          onchange={() => {
+            autoLockKept = setAutoLockMinutes(autoLock);
+            if (autoLockKept === 'refused') autoLock = autoLockMinutes();
+          }}
         >
           {#each autoLockChoices as minutes (minutes)}
             <option value={minutes}>{minutes ? `After ${minutes} minutes` : 'Never'}</option>
           {/each}
         </select>
       </label>
-      {#if !autoLockKept}
+      {#if autoLockKept === 'window'}
         <p class="hint" role="status">
-          This choice applies until the application closes: it could not be saved.
+          This choice applies until this window closes: it could not be saved.
         </p>
+      {:else if autoLockKept === 'refused'}
+        <p class="error" role="alert">This choice could not be saved. Nothing was changed.</p>
       {/if}
     {:else}
       <div class="row">

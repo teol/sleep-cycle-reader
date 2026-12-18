@@ -185,7 +185,44 @@ test('locking by hand or after inactivity removes the nights from the page', asy
   expect(actions.map(({ action }) => action)).toEqual(['lock', 'unlock', 'lock', 'unlock']);
 });
 
-test('a delay that cannot be saved still applies to this window', async ({ page }) => {
+test('a delay that cannot be saved lasts as long as the window', async ({ page }) => {
+  await page.addInitScript(() => {
+    const setItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (this: Storage, key: string, value: string) {
+      if (this === window.localStorage)
+        throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
+      setItem.call(this, key, value);
+    };
+  });
+  await page.clock.install();
+  await desktopProtection(page, { encrypted: true });
+  await page.goto('/');
+  await importSamples(page);
+  let settings = await openSettings(page);
+  await settings
+    .getByLabel('Lock when the application is not used')
+    .selectOption({ label: 'After 5 minutes' });
+  await expect(settings.getByRole('status')).toHaveText(
+    'This choice applies until this window closes: it could not be saved.',
+  );
+  await page.keyboard.press('Escape');
+  const password = page.getByRole('textbox', { name: 'Password', exact: true });
+  await page.clock.runFor('06:00');
+  await expect(password).toBeVisible();
+  await expect(page.locator('.results-status')).toHaveCount(0);
+
+  // Locking reloaded the page: the choice is still in effect.
+  await password.fill(PASSWORD);
+  await password.press('Enter');
+  await expect(page.locator('.results-status')).toHaveText('35 nights');
+  settings = await openSettings(page);
+  await expect(settings.getByLabel('Lock when the application is not used')).toHaveValue('5');
+  await page.keyboard.press('Escape');
+  await page.clock.runFor('06:00');
+  await expect(password).toBeVisible();
+});
+
+test('a delay that nothing can keep is refused', async ({ page }) => {
   await page.addInitScript(() => {
     Storage.prototype.setItem = () => {
       throw new DOMException('The quota has been exceeded.', 'QuotaExceededError');
@@ -196,16 +233,15 @@ test('a delay that cannot be saved still applies to this window', async ({ page 
   await page.goto('/');
   await importSamples(page);
   const settings = await openSettings(page);
-  await settings
-    .getByLabel('Lock when the application is not used')
-    .selectOption({ label: 'After 5 minutes' });
-  await expect(settings.getByRole('status')).toHaveText(
-    'This choice applies until the application closes: it could not be saved.',
+  const delay = settings.getByLabel('Lock when the application is not used');
+  await delay.selectOption({ label: 'After 5 minutes' });
+  await expect(settings.getByRole('alert')).toHaveText(
+    'This choice could not be saved. Nothing was changed.',
   );
+  await expect(delay).toHaveValue('0');
   await page.keyboard.press('Escape');
   await page.clock.runFor('06:00');
-  await expect(page.getByRole('textbox', { name: 'Password', exact: true })).toBeVisible();
-  await expect(page.locator('.results-status')).toHaveCount(0);
+  await expect(page.locator('.results-status')).toHaveText('35 nights');
 });
 
 test('a change that leaves the data locked removes the nights from the page', async ({ page }) => {
