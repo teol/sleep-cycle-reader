@@ -102,6 +102,21 @@
     return () => controller.abort();
   });
 
+  /**
+   * Browsers scroll a focused cell into view without knowing that the note column stays on top of
+   * the others: after they have, move the cell out from under it.
+   */
+  function clearOfNotes(event: FocusEvent) {
+    const scroller = event.currentTarget as HTMLElement;
+    const cell = event.target as HTMLElement;
+    const note = cell.closest('tr')?.querySelector('th');
+    if (!note || note === cell) return;
+    requestAnimationFrame(() => {
+      const hidden = note.getBoundingClientRect().right - cell.getBoundingClientRect().left;
+      if (hidden > 0) scroller.scrollLeft -= hidden;
+    });
+  }
+
   function setMinimum(event: Event) {
     const input = event.currentTarget as HTMLInputElement;
     minimumError = '';
@@ -193,7 +208,13 @@
         </p>
       {:else}
         <!-- svelte-ignore a11y_no_noninteractive_tabindex (The overflow region needs keyboard focus for horizontal scrolling.) -->
-        <div class="table-scroll" role="region" aria-label="Differences by note" tabindex="0">
+        <div
+          class="table-scroll"
+          role="region"
+          aria-label="Differences by note"
+          tabindex="0"
+          onfocusin={clearOfNotes}
+        >
           <table>
             <caption class="sr-only"
               >Each note against the other nights in view: the difference of means for each outcome,

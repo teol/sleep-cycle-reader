@@ -131,3 +131,27 @@ test('note effects profile each note and open its comparison', async ({ page }, 
   );
   expect(errors).toEqual([]);
 });
+
+test('a difference focused from the keyboard is never under the note column', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 700 });
+  await page.goto('/#effects');
+  await page.getByLabel('Choose a Sleep Cycle CSV export').setInputFiles({
+    name: 'synthetic.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(browserCsv),
+  });
+  await expect(page.locator('.results-status')).toHaveText('35 nights');
+  const table = page.getByRole('region', { name: 'Differences by note' });
+  const caffeine = table.locator('tbody tr').filter({ hasText: 'Caffeine' });
+  const buttons = caffeine.getByRole('button');
+  await buttons.first().focus();
+  for (let step = 1; step < 5; step++) await page.keyboard.press('Tab');
+  await expect(buttons.last()).toBeFocused();
+  for (let step = 1; step < 5; step++) await page.keyboard.press('Shift+Tab');
+  await expect(buttons.first()).toBeFocused();
+  await expect(async () => {
+    const note = (await caffeine.getByRole('rowheader').boundingBox())!;
+    const button = (await buttons.first().boundingBox())!;
+    expect(button.x).toBeGreaterThanOrEqual(note.x + note.width - 1);
+  }).toPass();
+});
