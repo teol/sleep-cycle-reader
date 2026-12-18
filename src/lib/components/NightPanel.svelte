@@ -2,6 +2,7 @@
   import { ArrowLeft, ArrowRight, LoaderCircle, X } from 'lucide-svelte';
   import { onMount } from 'svelte';
   import type { SleepNight } from '#lib/contracts';
+  import { noteTagLabels } from '#lib/filters';
   import { clock, dateLabel, duration, notesLabel, numberLabel, pressureLabel } from '#lib/format';
   import { clockLabel, nightSpan, skyWindow } from '#lib/sky';
 
@@ -14,6 +15,7 @@
     onretry,
     onprevious,
     onnext,
+    onnote,
   }: {
     night: SleepNight | null;
     /** Names the requested night while it has no details, in particular after an error. */
@@ -25,6 +27,8 @@
     /** Undefined at either end of the nights in view. */
     onprevious?: () => void;
     onnext?: () => void;
+    /** Shows the effect of one of the notes of this night. */
+    onnote?: (tag: { value: string; label: string }) => void;
   } = $props();
 
   let title: HTMLElement;
@@ -164,6 +168,23 @@
       <section>
         <h3>Notes</h3>
         <p class="notes">{notesLabel(night.notes) || 'No notes for this night.'}</p>
+        {#if onnote && noteTagLabels(night.notes).length}
+          <div class="effects">
+            <span id="night-effects">Effect on sleep</span>
+            <ul aria-labelledby="night-effects">
+              {#each noteTagLabels(night.notes) as tag (tag.value)}
+                <li>
+                  <button
+                    class="btn-plain"
+                    type="button"
+                    aria-label={`Effect of ${tag.label}`}
+                    onclick={() => onnote(tag)}>{tag.label}</button
+                  >
+                </li>
+              {/each}
+            </ul>
+          </div>
+        {/if}
       </section>
 
       {#each groups as group (group.title)}
@@ -286,6 +307,25 @@
   }
   summary {
     cursor: pointer;
+  }
+  .effects {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin-top: 10px;
+    color: var(--ink-3);
+    font-size: 12px;
+  }
+  .effects ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .effects button {
+    height: 26px;
+    padding: 0 9px;
+    font-size: 12px;
   }
   .notes {
     margin-top: 4px;

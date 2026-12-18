@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
   comparisonDelta,
+  comparisonInterval,
   comparisonParams,
+  effectTone,
+  noteEffectsParams,
   comparisonValue,
   optionsParams,
   sortComparisonGroups,
   type ComparisonSettings,
 } from '../src/lib/comparison-format.js';
-import { comparisonQuerySchema } from '../src/lib/contracts.js';
+import { comparisonQuerySchema, noteEffectsQuerySchema } from '../src/lib/contracts.js';
 import type { ComparisonGroup, ComparisonMetric } from '../src/lib/filters.js';
 
 const settings: ComparisonSettings = {
@@ -198,5 +201,36 @@ describe('comparison ranking', () => {
 
   it('handles an empty ranking', () => {
     expect(sortComparisonGroups([], 'mean', 'desc')).toEqual([]);
+  });
+});
+
+describe('note effects', () => {
+  it('requests the global scope and the minimum only', () => {
+    const query = 'from=2024-01-01&search=tea&page=3&sort=quality&conditions=%7B%7D';
+    const params = new URLSearchParams(noteEffectsParams(query, 7));
+    expect(Object.fromEntries(params)).toEqual({
+      from: '2024-01-01',
+      search: 'tea',
+      conditions: '{}',
+      minNights: '7',
+    });
+    expect(noteEffectsQuerySchema.safeParse(Object.fromEntries(params)).success).toBe(true);
+  });
+
+  it('judges a clear difference by the direction that is better for each outcome', () => {
+    expect(effectTone('quality', 'higher')).toBe('better');
+    expect(effectTone('asleep', 'lower')).toBe('worse');
+    expect(effectTone('regularity', 'higher')).toBe('better');
+    // Falling asleep later and snoring more are worse.
+    expect(effectTone('onset', 'higher')).toBe('worse');
+    expect(effectTone('snoring', 'lower')).toBe('better');
+    expect(effectTone('onset', 'unclear')).toBe('unclear');
+  });
+
+  it('writes intervals in the units of the differences', () => {
+    expect(comparisonInterval('quality', { low: -36.3, high: -13.7 })).toBe('−36.3 to −13.7 pp');
+    expect(comparisonInterval('onset', { low: -60, high: 1414.8 })).toBe('−1 to +23.58 min');
+    expect(comparisonInterval('asleep', { low: 0, high: 0 })).toBe('0 to 0 min');
+    expect(comparisonInterval('snoring', null)).toBe('Not available');
   });
 });

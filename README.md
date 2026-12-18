@@ -171,11 +171,13 @@ unreleased migrations never touch the installed application's database. Both can
   and choosing a day opens its night. Dashed lines are averages of the dates shown. These charts count
   one sleep per wake date, the longest, so a nap does not shift the averages.
 - **Compare** ranks recorded conditions and compares two groups of nights.
+- **Effects** shows, for each note, how its nights differ from the others in quality, time asleep,
+  time to fall asleep, regularity and snoring.
 
 Choose a night anywhere to open its details beside the view; the left and right arrow keys move to the
 previous or next night, and Escape closes the panel. Date, quality, search and advanced filters apply
 to all views. Import with the button, or by dropping the CSV file in the window. In the desktop
-application, the menu bar also offers import (`Ctrl`/`Cmd`+`O`), search (`F`), the views (`1` to `4`),
+application, the menu bar also offers import (`Ctrl`/`Cmd`+`O`), search (`F`), the views (`1` to `5`),
 settings (`,`) and the update check.
 
 Use the **Color theme** buttons in the top bar to choose Light or Dark. Until you do, the theme follows
@@ -221,7 +223,15 @@ KPI uses total time asleep / total time in bed; these can differ.
 
 **These are descriptive associations, not causal or medical conclusions.** A missing tag does not
 prove a condition was absent; other tags, location, season, and schedule can confound comparisons.
-The dashboard does not claim statistical significance.
+Compare does not test statistical significance.
+
+### Note effects
+
+Open **Effects** to see every note on at least five nights (change the minimum if you like) against
+the other nights in view, one column per outcome. A difference is marked **Better** or **Worse** only
+when its 95% interval leaves out zero; the others are faded as **No clear effect**. Choose a difference
+to open it in **Compare**, or choose a note in a night's details to find its row. With many notes, a
+few differences can look clear by chance, and notes recorded together share their effects.
 
 ## Import and data model
 

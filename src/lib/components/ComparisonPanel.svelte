@@ -7,6 +7,7 @@
     numericMetrics,
     type ComparisonGroup,
     type ComparisonMetric,
+    type ComparisonRequest,
     type ComparisonResponse,
     type GroupKey,
     type MetricStats,
@@ -25,11 +26,14 @@
     query,
     refresh = 0,
     active,
+    request = null,
   }: {
     query: string;
     refresh?: number;
     /** The panel stays mounted to keep its drafts, but only asks for data while on screen. */
     active: boolean;
+    /** Compares one note on one outcome; each new object applies again. */
+    request?: ComparisonRequest | null;
   } = $props();
 
   const uid = $props.id();
@@ -117,7 +121,17 @@
     input.value = String(settings.minNights);
   }
 
-  function compareGroup(group: ComparisonGroup) {
+  $effect(() => {
+    const next = request;
+    if (!next) return;
+    untrack(() => {
+      settings.groupBy = 'note';
+      settings.metric = next.metric;
+      compareGroup(next);
+    });
+  });
+
+  function compareGroup(group: Pick<ComparisonGroup, 'label' | 'filter' | 'inverseFilter'>) {
     a = JSON.parse(JSON.stringify(group.filter));
     b = JSON.parse(JSON.stringify(group.inverseFilter));
     aLabel = group.label;

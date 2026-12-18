@@ -4,6 +4,7 @@
     { id: 'journal', label: 'Journal' },
     { id: 'trends', label: 'Trends' },
     { id: 'compare', label: 'Compare' },
+    { id: 'effects', label: 'Effects' },
   ] as const;
   export type View = (typeof views)[number]['id'];
 </script>
@@ -18,6 +19,7 @@
     MoonStar,
     Search,
     Settings,
+    Tags,
     X,
   } from 'lucide-svelte';
   import ThemeToggle from './ThemeToggle.svelte';
@@ -50,6 +52,7 @@
     journal: BookOpen,
     trends: ChartSpline,
     compare: GitCompareArrows,
+    effects: Tags,
   };
 </script>
 
@@ -216,9 +219,19 @@
   }
   /* Just before that, caption buttons would leave no room to type in the search field. */
   @media (min-width: 761px) and (max-width: 900px) {
-    nav a > :global(svg),
     .import-label {
       display: none;
+    }
+  }
+  /* Five views leave little room for the search field until the window is wider. */
+  @media (min-width: 761px) and (max-width: 960px) {
+    nav a > :global(svg) {
+      display: none;
+    }
+  }
+  @media (min-width: 761px) and (max-width: 1000px) {
+    nav a {
+      padding: 0 6px;
     }
   }
   /* Narrow windows move the views to the bottom edge, within reach of a thumb. */

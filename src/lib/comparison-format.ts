@@ -2,7 +2,10 @@ import {
   numericMetrics,
   type ComparisonGroup,
   type ComparisonMetric,
+  type EffectDirection,
   type GroupKey,
+  type MetricEffect,
+  type NoteEffectMetric,
   type SleepFilters,
 } from './filters.js';
 
@@ -29,6 +32,14 @@ export function comparisonParams(query: string, settings: ComparisonSettings): s
   return params.toString();
 }
 
+export function noteEffectsParams(query: string, minNights: number): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of new URLSearchParams(query))
+    if (scopeKeys.includes(key)) params.set(key, value);
+  params.set('minNights', String(minNights));
+  return params.toString();
+}
+
 /** `standalone` drafts replace the applied conditions; cohort drafts narrow them further. */
 export function optionsParams(query: string, draft: SleepFilters, standalone: boolean): string {
   const params = new URLSearchParams();
@@ -48,14 +59,43 @@ export function comparisonValue(metric: ComparisonMetric, value: number | null):
   return `${decimal.format(value / metadata.scale)}${unit}`;
 }
 
+/** Percentage points or minutes, rounded to two decimals: never a signed zero. */
+function signedAmount(metric: ComparisonMetric, value: number) {
+  const rounded = Number((percentageMetrics.has(metric) ? value : value / 60).toFixed(2));
+  const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : '';
+  return { rounded, text: `${sign}${decimal.format(Math.abs(rounded))}` };
+}
+const differenceUnit = (metric: ComparisonMetric) => (percentageMetrics.has(metric) ? 'pp' : 'min');
+
 /** Deltas are arithmetic differences, not judgments about health or improvement. */
 export function comparisonDelta(metric: ComparisonMetric, value: number | null): string {
   if (value === null || !Number.isFinite(value)) return 'Not available';
-  const amount = percentageMetrics.has(metric) ? value : value / 60;
-  const rounded = Number(amount.toFixed(2));
-  const sign = rounded > 0 ? '+' : rounded < 0 ? '−' : '';
+  const { rounded, text } = signedAmount(metric, value);
   const arrow = rounded > 0 ? '↑ ' : rounded < 0 ? '↓ ' : '';
-  return `${arrow}${sign}${decimal.format(Math.abs(rounded))} ${percentageMetrics.has(metric) ? 'pp' : 'min'}`;
+  return `${arrow}${text} ${differenceUnit(metric)}`;
+}
+
+export function comparisonInterval(metric: ComparisonMetric, interval: MetricEffect['interval']) {
+  if (!interval || !Number.isFinite(interval.low) || !Number.isFinite(interval.high))
+    return 'Not available';
+  return `${signedAmount(metric, interval.low).text} to ${signedAmount(metric, interval.high).text} ${differenceUnit(metric)}`;
+}
+
+/** Which way is better for each profiled outcome: falling asleep sooner, snoring less. */
+const betterWhen: Record<NoteEffectMetric, 'higher' | 'lower'> = {
+  quality: 'higher',
+  asleep: 'higher',
+  onset: 'lower',
+  regularity: 'higher',
+  snoring: 'lower',
+};
+
+export function effectTone(
+  metric: NoteEffectMetric,
+  effect: EffectDirection,
+): 'better' | 'worse' | 'unclear' {
+  if (effect === 'unclear') return 'unclear';
+  return effect === betterWhen[metric] ? 'better' : 'worse';
 }
 
 export type ComparisonSort = 'mean' | 'median' | 'delta' | 'count' | 'measuredCount';

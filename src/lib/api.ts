@@ -6,7 +6,7 @@ import type {
   UpdateAction,
   UpdateState,
 } from './contracts';
-import type { ComparisonResponse, FilterOptions } from './filters';
+import type { ComparisonResponse, FilterOptions, NoteEffectsResponse } from './filters';
 import { MAX_CSV_BYTES } from './limits';
 
 const API_BASE = '/api';
@@ -35,6 +35,15 @@ export async function dashboard(params: string, signal: AbortSignal): Promise<Da
 
 export async function compare(params: string, signal: AbortSignal): Promise<ComparisonResponse> {
   return responseBody<ComparisonResponse>(await fetch(`${API_BASE}/compare?${params}`, { signal }));
+}
+
+export async function noteEffects(
+  params: string,
+  signal: AbortSignal,
+): Promise<NoteEffectsResponse> {
+  return responseBody<NoteEffectsResponse>(
+    await fetch(`${API_BASE}/note-effects?${params}`, { signal }),
+  );
 }
 
 export async function options(params: string, signal: AbortSignal): Promise<FilterOptions> {

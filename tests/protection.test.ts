@@ -167,6 +167,7 @@ describe('password protection', () => {
       '/api/dashboard',
       '/api/options',
       '/api/compare',
+      '/api/note-effects',
       '/api/nights/any',
       '/api/dashboard?minQuality=invalid',
       '/%61pi/dashboard',

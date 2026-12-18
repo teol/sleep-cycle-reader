@@ -27,6 +27,10 @@ export const comparisonQuerySchema = dashboardQuerySchema.safeExtend({
   b: serializedFiltersSchema(),
 });
 export type ComparisonQuery = z.infer<typeof comparisonQuerySchema>;
+export const noteEffectsQuerySchema = dashboardQuerySchema.safeExtend({
+  minNights: z.coerce.number().int().min(1).max(100000).default(5),
+});
+export type NoteEffectsQuery = z.infer<typeof noteEffectsQuerySchema>;
 /** Counts for a filter editor: the rules being edited are `draft`, the rest is fixed scope. */
 export const optionsQuerySchema = dashboardQuerySchema.safeExtend({
   draft: serializedFiltersSchema(),

@@ -117,16 +117,21 @@ export interface FilterOptions {
   matching: number;
 }
 
+/** Each recorded value once, by its normalized form, labelled as first written. */
+export function conditionLabels(tokens: string[]): Array<{ value: string; label: string }> {
+  const labels = new Map<string, string>();
+  for (const token of tokens) {
+    const value = normalizeCondition(token);
+    if (value && !labels.has(value)) labels.set(value, token.trim().replace(/\s+/g, ' '));
+  }
+  return [...labels].map(([value, label]) => ({ value, label }));
+}
 /** Sleep Cycle joins recorded note tags with colons; also accept common export separators. */
+export function noteTagLabels(notes: string): Array<{ value: string; label: string }> {
+  return conditionLabels(notes.split(/[:;,|\r\n]+/));
+}
 export function noteTags(notes: string): string[] {
-  return [
-    ...new Set(
-      notes
-        .split(/[:;,|\r\n]+/)
-        .map(normalizeCondition)
-        .filter(Boolean),
-    ),
-  ];
+  return noteTagLabels(notes).map(({ value }) => value);
 }
 export function normalizeCondition(value: string): string {
   return value.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -165,4 +170,48 @@ export interface ComparisonResponse {
   overall: MetricStats;
   groups: ComparisonGroup[];
   cohorts: { a: MetricStats; b: MetricStats; overlap: number; delta: number | null };
+}
+
+/** A group to compare on one outcome, from outside the comparison. */
+export interface ComparisonRequest extends Pick<
+  ComparisonGroup,
+  'label' | 'filter' | 'inverseFilter'
+> {
+  metric: ComparisonMetric;
+}
+
+/** The outcomes profiled for every note, in column order. */
+export const noteEffectMetrics = [
+  'quality',
+  'asleep',
+  'onset',
+  'regularity',
+  'snoring',
+] as const satisfies readonly ComparisonMetric[];
+export type NoteEffectMetric = (typeof noteEffectMetrics)[number];
+/** `higher` and `lower` when the 95% interval leaves out zero, `unclear` otherwise. */
+export type EffectDirection = 'higher' | 'lower' | 'unclear';
+export interface MetricEffect extends MetricStats {
+  baseline: MetricStats;
+  delta: number | null;
+  /** 95% Welch interval of the difference of means; null with fewer than two measured nights on a side. */
+  interval: { low: number; high: number } | null;
+  effect: EffectDirection;
+  lowSample: boolean;
+}
+export interface NoteEffect {
+  key: string;
+  label: string;
+  count: number;
+  /** Nights in view without this note. */
+  baselineCount: number;
+  filter: SleepFilters;
+  inverseFilter: SleepFilters;
+  effects: Record<NoteEffectMetric, MetricEffect>;
+}
+export interface NoteEffectsResponse {
+  metrics: NoteEffectMetric[];
+  /** Nights in view. */
+  count: number;
+  notes: NoteEffect[];
 }
