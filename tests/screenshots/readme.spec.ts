@@ -60,6 +60,9 @@ for (const theme of ['light', 'dark'] as const) {
 
     await page.getByRole('button', { name: /^Compare Glass of wine on Snoring time: / }).click();
     await expect(page.getByRole('heading', { name: 'Snoring time by notes' })).toBeVisible();
+    // A and B come into view once loaded: show the ranking above them as well.
+    await expect(page.locator('#view-compare .cohorts')).toBeFocused();
+    await page.waitForTimeout(800);
     await page.locator('#view-compare').evaluate((element) => (element.scrollTop = 0));
     await shoot(page, 'compare', theme);
   });

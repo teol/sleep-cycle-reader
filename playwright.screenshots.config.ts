@@ -3,6 +3,8 @@ import { defineConfig, devices } from '@playwright/test';
 /** Takes the README screenshots in docs/images from invented nights: `yarn screenshots`. */
 export default defineConfig({
   testDir: './tests/screenshots',
+  // Playwright empties its output folder first: keep the results of the other suites.
+  outputDir: './test-results/screenshots',
   workers: 1,
   timeout: 60_000,
   reporter: 'list',
