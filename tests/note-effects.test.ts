@@ -212,6 +212,25 @@ describe('note effects API', () => {
     });
   });
 
+  it('stays fast when most notes are free text on a single night', async () => {
+    const start = Date.UTC(2010, 0, 1);
+    const rows = Array.from({ length: 4000 }, (_, index) => {
+      const date = new Date(start + index * 86_400_000).toISOString().slice(0, 10);
+      return {
+        'Went to bed': `${date} 00:00:00`,
+        'Woke up': `${date} 08:00:00`,
+        Notes: `Journal entry ${index}${index % 2 ? ':Coffee' : ''}`,
+      };
+    });
+    const instance = await app(rows);
+    const started = performance.now();
+    const result = await effects(instance);
+    const elapsed = performance.now() - started;
+    expect(result.notes.map((note) => note.key)).toEqual(['coffee']);
+    // Partitioning the nights for each of the 4,000 single-night notes took seconds.
+    expect(elapsed).toBeLessThan(1000);
+  }, 30_000);
+
   it('rejects an invalid query', async () => {
     const instance = await app(sample);
     for (const query of [
