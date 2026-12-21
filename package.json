@@ -42,7 +42,7 @@
     "csv-parse": "^7.0.3",
     "drizzle-orm": "^0.45.4",
     "electron-updater": "^6.8.11",
-    "fastify": "^5.12.9",
+    "fastify": "^5.12.10",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -58,10 +58,10 @@
     "@vitest/coverage-v8": "5.1.2",
     "concurrently": "^10.1.0",
     "drizzle-kit": "^0.31.11",
-    "electron": "^45.7.0",
+    "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "lucide-svelte": "^1.0.1",
-    "prettier": "^3.10.2",
+    "prettier": "^3.10.3",
     "prettier-plugin-svelte": "^4.2.0",
     "svelte": "^5.61.1",
     "svelte-check": "^4.8.1",
